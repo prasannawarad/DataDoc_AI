@@ -1,0 +1,12 @@
+# Example: deploy the Express Gemini proxy on Render.
+# Set GEMINI_API_KEY in the Render dashboard.
+services:
+  - type: web
+    name: datadoc-ai-api
+    runtime: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
