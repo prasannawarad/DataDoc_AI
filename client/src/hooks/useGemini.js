@@ -44,7 +44,7 @@ async function proxyGenerate(path, prompt, temperature) {
   } catch (err) {
     if (err instanceof Error && err.message.includes("Failed to fetch")) {
       throw new Error(
-        "Cannot reach the DataDoc server. Make sure the server is running on port 3001."
+        "Couldn't reach the AI. Check your connection and try again."
       );
     }
     throw err;

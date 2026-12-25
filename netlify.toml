@@ -1,0 +1,16 @@
+# The live site: the page and its API function on one domain.
+# Set GEMINI_API_KEY in Netlify under Site configuration > Environment variables.
+[build]
+  command = "npm install --prefix client && npm run build --prefix client"
+  publish = "client/dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  # Empty on purpose: the page calls /api on its own domain. A localhost address here would
+  # break the site for everyone but the person who built it.
+  VITE_API_BASE_URL = ""
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

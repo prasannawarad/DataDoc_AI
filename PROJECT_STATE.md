@@ -199,7 +199,7 @@ Insights generation now incorporates system quality output:
 ### AI provider
 
 - Google Gemini via `generativelanguage.googleapis.com` from the server
-  - Current server route hardcodes model `"gemini-2.0-flash"` in `server/src/routes/gemini.js`
+  - Models are listed in `server/src/askGemini.js`, shared by the Express server and the Netlify function
 
 ---
 

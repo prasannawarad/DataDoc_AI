@@ -2,7 +2,7 @@ export function DataQualityCard({ dataQuality }) {
   if (!dataQuality) return null;
 
   const scoreColor =
-    dataQuality.score >= 7 ? "var(--accent)" : dataQuality.score >= 5 ? "var(--warn)" : "var(--danger)";
+    dataQuality.score >= 80 ? "var(--accent)" : dataQuality.score >= 50 ? "var(--warn)" : "var(--danger)";
   const barColor = scoreColor;
 
   return (
@@ -19,14 +19,14 @@ export function DataQualityCard({ dataQuality }) {
             color: scoreColor,
           }}
         >
-          {dataQuality.score}/10
+          {dataQuality.score}/100
         </div>
       </div>
       <div className="dd-dq-bar-bg">
         <div
           className="dd-dq-bar-fill"
           style={{
-            width: `${dataQuality.score * 10}%`,
+            width: `${dataQuality.score}%`,
             background: barColor,
           }}
         />

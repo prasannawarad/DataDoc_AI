@@ -3,7 +3,7 @@
 DataDoc AI is an **AI-powered data debugging tool** that helps you **detect**, **explain**, and **fix** data quality issues before you start analysis.
 
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
-![Gemini](https://img.shields.io/badge/Gemini_2.0_Flash-API-4285F4?logo=google&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini_3.5_Flash--Lite-API-4285F4?logo=google&logoColor=white)
 ![Plotly](https://img.shields.io/badge/Plotly.js-Charting-3F4F75?logo=plotly&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
@@ -26,7 +26,9 @@ Data stays client-side (CSV parsing + SQL execution). Gemini calls are proxied t
 
 **Flow:**
 
-CSV → Client Parser → SQL Engine (in-browser) → Express Proxy → Gemini API → UI
+CSV → Client Parser → SQL Engine (in-browser) → Gemini proxy → Gemini API → UI
+
+The proxy is `server/src/askGemini.js`. The Express server uses it locally, and `netlify/functions/gemini.mjs` uses it on the live site.
 
 ## Setup
 
@@ -72,15 +74,19 @@ npm run dev
 
 This starts **both** processes: the **Vite** dev server (default **http://localhost:5173**) and the **Express** Gemini proxy (default **http://localhost:3001**).
 
+## Deploy
+
+`netlify.toml` builds the page and its API function together, on one domain. In Netlify, link this repo and set `GEMINI_API_KEY` as an environment variable. Uploading `client/dist` by hand publishes the page without its API, so every AI feature fails.
+
 ## Known limitations
 
-The free Gemini API tier has a rate limit of **20 requests/minute**. Insights generation makes up to **four sequential calls** (one base report plus up to three per-issue requests). If you see a **429** error, wait about **60 seconds** and use **Regenerate** on the insights page.
+The free Gemini API tier limits requests per minute and per day. Insights generation makes up to **four sequential calls** (one base report plus up to three per-issue requests). If you see a **429** error, wait about **60 seconds** and use **Regenerate** on the insights page.
 
 ## Tech stack
 
 - **Frontend**: React 18 + Vite, React Router, Plotly
-- **Backend**: Node.js + Express (Gemini proxy + rate limiting)
-- **AI**: Google Gemini 2.0 Flash
+- **Backend**: one Gemini proxy with rate limiting, run by Express locally and as a Netlify Function on the live site
+- **AI**: Google Gemini 3.5 Flash-Lite, with Gemini 3.6 Flash as the backup
 
 ## License
 
