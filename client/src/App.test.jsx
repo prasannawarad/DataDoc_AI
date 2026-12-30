@@ -128,7 +128,7 @@ it("Insights keeps the quality results when the AI fails, and can try again", as
   click("Try it with sample data");
   goTo("Insights");
   expect(screen.getByText("59/100")).toBeTruthy();
-  expect(screen.getByText(/the first 5 rows/)).toBeTruthy();
+  expect(screen.getByText(/^This sends Google Gemini .* first 5 rows/)).toBeTruthy();
   expect(fetch).not.toHaveBeenCalled(); // Nothing leaves the browser until the button is pressed.
   click("Write AI summary");
   expect((await screen.findByRole("alert")).textContent).toMatch(/AI isn't set up/);

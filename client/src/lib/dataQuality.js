@@ -28,7 +28,7 @@ export function detectRowShape({ longLines = [], shortLines = [], extraColumns =
   return [
     issue('extra_cells', longLines, 'high', 'more cells',
       `SELECT * FROM data WHERE ${extraColumns.map(c => `${quoteIdent(c)} IS NOT NULL`).join(' OR ')}`,
-      'Often a comma inside a value that should be in quotes. The extra cells are kept in new columns'),
+      'Often a value with a separator in it that should be in quotes. The extra cells are kept in new columns'),
     issue('short_rows', shortLines, percent(shortLines.length, data.length) >= 5 ? 'medium' : 'low', 'fewer cells',
       `SELECT * FROM data WHERE ${quoteIdent(last)} IS NULL`,
       'The cells missing at the end are left blank')
@@ -72,7 +72,7 @@ export function detectDuplicates(data, columns) {
     duplicateCount: dupCount,
     pct,
     severity: pct >= 10 ? 'high' : pct >= 2 ? 'medium' : 'low',
-    label: `${dupCount} duplicate rows (${pct}%)`,
+    label: `${dupCount} duplicate row${dupCount === 1 ? '' : 's'} (${pct}%)`,
     fixQuery: `SELECT DISTINCT * FROM data`,
     viewQuery: `SELECT ${names}, COUNT(*) AS occurrences FROM data GROUP BY ${names} HAVING COUNT(*) > 1 ORDER BY COUNT(*) DESC`
   };
