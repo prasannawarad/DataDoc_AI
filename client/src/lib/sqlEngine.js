@@ -413,7 +413,7 @@ function compileFunction({ name, args }, sub) {
     };
     case "TYPEOF": return (row) => {
       const v = first(row);
-      return isMissing(v) ? "null" : toNumber(v) === null ? "text" : "number";
+      return isMissing(v) ? "missing" : toNumber(v) === null ? "text" : "number";
     };
     case "DATE_TRUNC": {
       const unit = args[0].t === "str" && args[0].v.toLowerCase();

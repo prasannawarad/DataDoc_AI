@@ -43,7 +43,7 @@ describe("WHERE", () => {
     ["order_from = 'FROM WHERE'", "3"],
     ["name = 'O''Neil (NOT) a >= b'", "5"],
     ["amount + 5 > \"Unit Price\" * 2 + 4", "123"],
-    ["TYPEOF(amount) = 'null'", "4"],
+    ["TYPEOF(amount) = 'missing'", "4"],
     ["ABS(amount - 20) <= 10", "123"],
     ["`Unit Price` >= 10", "23"],
     ["data.ID = 2", "2"],
