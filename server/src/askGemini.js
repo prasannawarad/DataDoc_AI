@@ -1,3 +1,7 @@
+import { buildPrompt, InputError, temperatureFor } from "./prompts.js";
+
+export const MAX_BODY_BYTES = 256 * 1024;
+
 /**
  * The one place that calls Gemini. Used by the Express server (local development) and by the
  * Netlify function (the live site), so both behave the same.
@@ -21,7 +25,7 @@ async function generate(apiKey, prompt, temperature) {
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        // Every prompt in client/src/lib asks for JSON.
+        // Every prompt asks for JSON.
         generationConfig: {
           temperature,
           maxOutputTokens: 4096,
@@ -31,7 +35,7 @@ async function generate(apiKey, prompt, temperature) {
       }),
       signal,
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({})); // A gateway error can be an HTML page.
     status = res.status;
     if (res.ok) {
       const text = (data.candidates?.[0]?.content?.parts ?? []).map((part) => part.text ?? "").join("");
@@ -46,19 +50,34 @@ async function generate(apiKey, prompt, temperature) {
     : { status: 502, body: { error: "The AI couldn't answer that. Try again in a moment." } };
 }
 
-/** Takes the request body, returns the HTTP status and JSON body to reply with. */
-export async function askGemini(request, apiKey) {
-  const { prompt, temperature } = request ?? {};
-  if (typeof prompt !== "string" || !prompt.trim()) {
-    return { status: 400, body: { error: "Missing or invalid 'prompt' (non-empty string required)." } };
+/**
+ * True if the request comes from one of our own pages. Browsers always send Origin with a POST.
+ * A script can fake these headers, so this protects the quota from other websites, not from attackers.
+ */
+export function isFromOurSite({ origin, fetchSite }, allowedOrigins) {
+  return origin ? allowedOrigins.includes(origin) : fetchSite === "same-origin";
+}
+
+/**
+ * @param kind   "query" or "insights"
+ * @param input  the request body, checked by buildPrompt()
+ * @returns {Promise<{ status, body }>} the HTTP status and JSON body to reply with
+ */
+export async function askGemini(kind, input, apiKey) {
+  let prompt;
+  try {
+    prompt = buildPrompt(kind, input);
+  } catch (err) {
+    if (err instanceof InputError) return { status: 400, body: { error: err.message } };
+    throw err;
   }
   if (!apiKey) return { status: 503, body: { error: "Server is not configured with GEMINI_API_KEY." } };
-
-  const temp = typeof temperature === "number" && !Number.isNaN(temperature) ? Math.min(2, Math.max(0, temperature)) : 0.3;
   try {
-    return await generate(apiKey, prompt, temp);
+    return await generate(apiKey, prompt, temperatureFor(kind));
   } catch (err) {
     console.error("Gemini request failed:", err.message);
-    return { status: 504, body: { error: "The AI took too long to answer. Try again." } };
+    return err.name === "TimeoutError"
+      ? { status: 504, body: { error: "The AI took too long to answer. Try again." } }
+      : { status: 502, body: { error: "The server couldn't reach the AI. Try again in a moment." } };
   }
 }

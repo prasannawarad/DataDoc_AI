@@ -1,26 +1,25 @@
-import { askGemini } from "../../server/src/askGemini.js";
+import { askGemini, isFromOurSite, MAX_BODY_BYTES } from "../../server/src/askGemini.js";
 
-const MAX_BODY_CHARS = 512 * 1024; // Same limit as the Express server.
-
-/** The live site's API. Runs on the same domain as the page, so the browser needs no server address. */
+/** The API on Netlify. Runs on the same domain as the page, so the browser needs no server address. */
 export default async (req) => {
   const reply = (status, body) => Response.json(body, { status });
   if (req.method !== "POST") return reply(405, { error: "Method not allowed." });
 
-  // Other websites can't spend this quota.
-  const origin = req.headers.get("origin");
-  if (origin && origin !== new URL(req.url).origin) return reply(403, { error: "Cross-origin requests are not allowed." });
+  const { origin, pathname } = new URL(req.url);
+  if (!isFromOurSite({ origin: req.headers.get("origin"), fetchSite: req.headers.get("sec-fetch-site") }, [origin])) {
+    return reply(403, { error: "Requests from other sites are not allowed." });
+  }
 
   const raw = await req.text();
-  if (raw.length > MAX_BODY_CHARS) return reply(413, { error: "That request is too large." });
-  let body;
+  if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) return reply(413, { error: "That request is too large." });
+  let input;
   try {
-    body = JSON.parse(raw);
+    input = JSON.parse(raw);
   } catch {
-    return reply(400, { error: "Invalid JSON body." });
+    return reply(400, { error: "The request isn't valid JSON." });
   }
-  const answer = await askGemini(body, process.env.GEMINI_API_KEY);
-  return reply(answer.status, answer.body);
+  const { status, body } = await askGemini(pathname.endsWith("/insights") ? "insights" : "query", input, process.env.GEMINI_API_KEY);
+  return reply(status, body);
 };
 
 export const config = {
