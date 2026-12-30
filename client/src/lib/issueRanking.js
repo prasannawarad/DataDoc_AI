@@ -8,24 +8,20 @@
  * - percent impact (when available on issue.pct)
  */
 
+import { isReserved, tokenize } from "./sqlParser.js";
+
 const SEV_WEIGHT = { high: 3, medium: 2, low: 1 };
 
 export function extractColumnsFromSql(sql) {
   if (!sql) return [];
-  const s = String(sql);
-  // Very lightweight identifier capture; avoids full SQL parsing.
-  // Extract tokens that look like identifiers, then remove common keywords.
-  const tokens = s.match(/[A-Za-z_][A-Za-z0-9_]*/g) || [];
-  const blacklist = new Set([
-    "SELECT","FROM","WHERE","GROUP","BY","ORDER","LIMIT","HAVING","AS","AND","OR","NOT","IN","LIKE",
-    "COUNT","SUM","AVG","MIN","MAX","DISTINCT","DESC","ASC","NULL","IS","ON","JOIN","INNER","LEFT",
-    "RIGHT","FULL","CROSS","CASE","WHEN","THEN","ELSE","END","TYPEOF","ABS",
-    "data",
-  ]);
-  const cols = tokens
-    .filter((t) => !blacklist.has(t.toUpperCase()))
-    .map((t) => t);
-  return [...new Set(cols)];
+  try {
+    const names = tokenize(String(sql))
+      .filter((t) => t.type === "quoted" || (t.type === "ident" && !isReserved(t.value) && t.value !== "data"))
+      .map((t) => t.value);
+    return [...new Set(names)];
+  } catch {
+    return []; // Broken SQL uses no columns.
+  }
 }
 
 export function getColumnsUsedInQueries(queryHistory) {
