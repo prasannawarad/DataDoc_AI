@@ -19,6 +19,7 @@ import {
   SAMPLE_FILE_NAME,
 } from "../lib/sampleData.js";
 import { buildInsightsPrompt, buildDebuggingInsightsPrompt } from "../lib/gemini.js";
+import { cleanInsights } from "../lib/insightsAnswer.js";
 import { rankIssues, getColumnsUsedInQueries } from "../lib/issueRanking.js";
 import { buildIssueInsightPrompt } from "../lib/issueInsights.js";
 
@@ -57,8 +58,6 @@ export function DataDocProvider({ children }) {
   // ✅ FIRST define schema (safe to reference anywhere below)
   const schema = { columns, columnTypes };
 
-  const [exploreChart, setExploreChart] = useState(null);
-
   const [insights, setInsights] = useState(null);
   const [insightsLoading, setInsightsLoading] = useState(false);
   const [insightsBootKey, setInsightsBootKey] = useState(0);
@@ -73,12 +72,11 @@ export function DataDocProvider({ children }) {
 
   const insightsRequest = useRef(null); // The AbortController of the insights request in flight.
 
-  const resetQueryAndCharts = useCallback(() => {
+  const resetInsights = useCallback(() => {
     insightsRequest.current?.abort();
     insightsRequest.current = null;
     setInsightsLoading(false);
     setInsights(null);
-    setExploreChart(null);
   }, []);
 
   const { secondTable, addSecondTable, clearSecondTable, replaceSecondTable, joinSuggestions } =
@@ -108,11 +106,11 @@ export function DataDocProvider({ children }) {
   /** Clears everything that belonged to the previous file. */
   const resetDataSession = useCallback(() => {
     resetQuerySession();
-    resetQueryAndCharts();
+    resetInsights();
     clearSecondTable();
     setError("");
     setAiError("");
-  }, [resetQuerySession, resetQueryAndCharts, clearSecondTable]);
+  }, [resetQuerySession, resetInsights, clearSecondTable]);
 
   const openDataset = useCallback(
     (dataset, { isSample = false } = {}) => {
@@ -168,7 +166,7 @@ export function DataDocProvider({ children }) {
         ? buildDebuggingInsightsPrompt({ schemaDesc, sampleRows, qualityReport, rankedIssues })
         : buildInsightsPrompt(schemaDesc, sampleRows);
 
-      const baseInsights = await callGeminiInsightsJson(prompt, 0.5, signal);
+      const baseInsights = cleanInsights(await callGeminiInsightsJson(prompt, 0.5, signal));
 
       // One more request for each of the top issues, spaced out for the free limit.
       const perIssue = [];
@@ -227,8 +225,6 @@ export function DataDocProvider({ children }) {
     columnTypes,
     schemaDesc,
     fileName,
-    exploreChart,
-    setExploreChart,
 
     insights,
     setInsights,

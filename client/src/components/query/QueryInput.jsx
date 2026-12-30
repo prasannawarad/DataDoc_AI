@@ -1,70 +1,90 @@
 import { useEffect } from "react";
-import { useLocation } from "react-router-dom";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
+import { quoteIdent } from "../../lib/sqlParser.js";
+
+/** Starter queries that run at once, without the AI. */
+function getExamples(columnProfile) {
+  const group = columnProfile.find((p) => p.role === "categorical");
+  const number = columnProfile.find((p) => p.role === "currency" && p.type === "number") ?? columnProfile.find((p) => p.role === "measure");
+  return [
+    { label: "First 10 rows", sql: "SELECT * FROM data LIMIT 10" },
+    group && {
+      label: `Rows per ${group.column}`,
+      sql: `SELECT ${quoteIdent(group.column)}, COUNT(*) AS row_count FROM data GROUP BY ${quoteIdent(group.column)} ORDER BY row_count DESC`,
+    },
+    number && {
+      label: `Average ${number.column}`,
+      sql: `SELECT AVG(${quoteIdent(number.column)}) AS average, MIN(${quoteIdent(number.column)}) AS lowest, MAX(${quoteIdent(number.column)}) AS highest FROM data`,
+    },
+  ].filter(Boolean);
+}
+
+const isTyping = (el) => el?.closest?.("input, textarea, select, [contenteditable]");
 
 export function QueryInput() {
-  const {
-    csvData,
-    columns,
-    columnTypes,
-    nlQuery,
-    setNlQuery,
-    queryLoading,
-    submitQuery,
-    queryInputRef,
-    queryHistory,
-  } = useDataDoc();
-  const location = useLocation();
+  const { columnProfile, nlQuery, setNlQuery, queryLoading, submitQuery, runSql, queryInputRef, queryHistory, secondTable } =
+    useDataDoc();
 
   useEffect(() => {
-    if (location.state?.prefillSQL) {
-      setNlQuery(location.state.prefillSQL);
-      // Clear state immediately so it doesn't prefill again later.
-      window.history.replaceState({}, document.title);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // read once on mount only
+    const onKeyDown = (e) => {
+      const shortcut = (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !isTyping(e.target));
+      if (!shortcut) return;
+      e.preventDefault();
+      queryInputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [queryInputRef]);
 
-  if (!csvData) return null;
+  const canSubmit = !queryLoading && nlQuery.trim();
 
   return (
     <div className="dd-query-input-card">
-      <div className="dd-query-row">
-        <input
+      <form
+        className="dd-query-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (canSubmit) submitQuery();
+        }}
+      >
+        <textarea
           ref={queryInputRef}
-          type="text"
           className="dd-input dd-input--query"
-          placeholder="e.g. What are the top 10 products by revenue?"
+          aria-label="Question or SQL"
+          aria-describedby="query-help"
+          placeholder="Ask a question, or type SELECT ..."
+          rows={Math.min(8, nlQuery.split("\n").length)}
+          spellCheck={false}
           value={nlQuery}
           onChange={(e) => setNlQuery(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && submitQuery()}
-          disabled={queryLoading}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            e.currentTarget.form.requestSubmit();
+          }}
         />
-        <button
-          type="button"
-          onClick={submitQuery}
-          disabled={queryLoading || !nlQuery.trim()}
-          className={`dd-btn-primary dd-btn-primary--query hover-lift ${
-            queryLoading || !nlQuery.trim() ? "dd-btn-primary--disabled" : ""
-          }`}
-        >
-          {queryLoading ? "⏳" : "Ask →"}
+        <button type="submit" disabled={!canSubmit} className="dd-btn-primary dd-btn-primary--query">
+          {queryLoading ? "Working..." : "Run"}
         </button>
-      </div>
+      </form>
+      <p id="query-help" className="dd-query-help">
+        SQL runs right here, without AI. Your table is called <code>data</code>
+        {secondTable && (
+          <>
+            , and the second one is <code>{secondTable.name}</code>
+          </>
+        )}
+        . Plain English goes to the AI.{" "}
+        <span className="dd-shortcuts">
+          <kbd>/</kbd> to focus, <kbd>Enter</kbd> to run, <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line.
+        </span>
+      </p>
 
       {queryHistory.length === 0 && (
         <div className="dd-suggest-row">
-          {[
-            `Show me the first 10 rows`,
-            `How many unique values in ${columns[0]}?`,
-            columns.filter((c) => columnTypes[c] === "number")[0]
-              ? `What's the average ${
-                  columns.filter((c) => columnTypes[c] === "number")[0]
-                }?`
-              : `Count rows grouped by ${columns[0]}`,
-          ].map((q, i) => (
-            <button key={i} type="button" onClick={() => setNlQuery(q)} className="dd-suggest-chip hover-lift">
-              {q}
+          {getExamples(columnProfile).map((q) => (
+            <button key={q.label} type="button" onClick={() => runSql(q.sql, { question: q.label })} className="dd-suggest-chip">
+              {q.label}
             </button>
           ))}
         </div>
