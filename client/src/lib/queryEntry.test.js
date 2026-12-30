@@ -40,3 +40,14 @@ describe("NL to SQL prompt", () => {
     expect(both).toContain("INNER JOIN customers ON");
   });
 });
+
+it("createEntry survives any shape of AI answer", () => {
+  const result = { columns: ["a", "b"], rows: [{ a: 1, b: 2 }] };
+  for (const bad of [{ x: 1 }, ["bar"], 5, null, true]) {
+    const e = createEntry({ sql: "S", result, question: bad, explanation: bad, chart_type: bad, chart_config: bad });
+    expect([typeof e.question, typeof e.explanation, e.chart_type]).toEqual(["string", "string", "table"]);
+  }
+  const e = createEntry({ sql: "S", result, chart_type: "bar", chart_config: { x_column: "a", y_column: "b", title: { t: 1 }, onclick: "x" } });
+  expect(e).toMatchObject({ chart_type: "bar", chart_config: { x_column: "a", y_column: "b", title: "" } });
+  expect(createEntry({ sql: "S", result, chart_type: "constructor", chart_config: { x_column: "a", y_column: "b" } }).chart_type).toBe("table");
+});

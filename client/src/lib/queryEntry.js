@@ -4,18 +4,26 @@ import { isMissing, toDate, toNumber } from "./values.js";
 const MAX_CHART_ROWS = 50;
 let nextId = 1;
 
+const CHART_TYPES = ["bar", "line", "pie", "scatter", "table"];
+const text = (v) => (typeof v === "string" ? v : "");
+
 /**
+ * The details can come from the AI, so anything with the wrong shape is replaced here, before React sees it.
  * @returns {{ id, question, sql, explanation, chart_type, chart_config, result, timestamp }}
  */
 export function createEntry({ question, sql, explanation, chart_type, chart_config, result }) {
+  const config = { x_column: text(chart_config?.x_column), y_column: text(chart_config?.y_column), title: text(chart_config?.title) };
+  let chart = pickChart(result);
+  if (chart_type === "table") chart = { chart_type, chart_config: {} };
   // The AI sometimes names a column that isn't in the result; then choose the chart ourselves.
-  const usable = chart_type === "table" || [chart_config?.x_column, chart_config?.y_column].every((c) => result.columns.includes(c));
-  const chart = chart_type && usable ? { chart_type, chart_config: chart_config ?? {} } : pickChart(result);
+  else if (CHART_TYPES.includes(chart_type) && result.columns.includes(config.x_column) && result.columns.includes(config.y_column)) {
+    chart = { chart_type, chart_config: config };
+  }
   return {
     id: nextId++,
-    question: question || sql,
+    question: text(question) || sql,
     sql,
-    explanation: explanation || "",
+    explanation: text(explanation),
     ...chart,
     result,
     timestamp: new Date().toLocaleTimeString(),
