@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { ROUTES } from "../../constants.js";
+import { SENDS } from "../../lib/aiPayload.js";
 import { exportReport } from "../../lib/reportExport.js";
 import { AiNotice } from "../common/AiNotice.jsx";
 import { LoadingDots } from "../common/LoadingDots.jsx";
@@ -9,111 +9,92 @@ import { DataQualityCard } from "./DataQualityCard.jsx";
 import { FindingsCard } from "./FindingsCard.jsx";
 import { SuggestedQueries } from "./SuggestedQueries.jsx";
 
-function stripHtml(str) {
-  return typeof str === "string"
-    ? str.replace(/<[^>]*>/g, "").replace(/&[a-z]+;/gi, " ").trim()
-    : "";
+function AdviceCard({ advice }) {
+  if (!advice.length) return null;
+  return (
+    <div className="dd-card dd-card--accent-border">
+      <h2 className="dd-card-title">Start here</h2>
+      <ol className="dd-advice">
+        {advice.map(({ issue, explanation, steps }) => (
+          <li key={issue.id}>
+            <p className="dd-insights-summary">{issue.description}</p>
+            {explanation && <p className="dd-advice-why">{explanation}</p>}
+            {steps.length > 0 && (
+              <ul className="dd-insights-steps">
+                {steps.map((step, i) => (
+                  <li key={i}>{step}</li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 }
 
-/** The AI returns the steps as lines, sometimes numbered or dashed. */
-const toSteps = (text) =>
-  stripHtml(text)
-    .split(/\n|(?=\d+\.\s)/)
-    .map((s) => s.trim().replace(/^\d+\.\s*/, "").replace(/^-+\s*/, ""))
-    .filter(Boolean);
-
 export function InsightsPage() {
-  const {
-    csvData,
-    columns,
-    columnTypes,
-    insights,
-    insightsLoading,
-    generateInsights,
-    insightsBootKey,
-    qualityReport,
-    queryHistory,
-    aiError,
-  } = useDataDoc();
-  const askedFor = useRef(null);
-
-  // Asks once per file when the page opens. After a failure it waits for "Try again".
-  useEffect(() => {
-    if (!csvData || insights || insightsLoading || askedFor.current === insightsBootKey) return;
-    askedFor.current = insightsBootKey;
-    generateInsights();
-  }, [csvData, insightsBootKey, insights, insightsLoading, generateInsights]);
-
-  const topIssue = insights?.issue_insights?.[0];
-  const steps = toSteps(topIssue?.recommendation);
+  const { fileName, csvData, columns, columnTypes, insights, insightsLoading, generateInsights, qualityReport, queryHistory, aiError } =
+    useDataDoc();
 
   return (
     <div className="dd-page-animate">
       <div className="dd-page-header dd-page-header--split">
         <div>
-          <h2 className="dd-page-title">Insights</h2>
-          <p className="dd-page-desc">Quality results, plus a written summary from AI</p>
+          <h1 className="dd-page-title">Insights</h1>
+          <p className="dd-page-desc">Quality results, plus a written summary from AI if you ask for one</p>
         </div>
-        <div className="dd-page-actions">
-          {insights && (
-            <button type="button" onClick={generateInsights} disabled={insightsLoading} className="dd-btn-quiet">
-              Ask AI again
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => exportReport({ columns, columnTypes, qualityReport, queryHistory, insights })}
-            className="dd-btn-primary"
-          >
-            Export report
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => exportReport({ fileName, rowCount: csvData.length, columns, columnTypes, qualityReport, queryHistory, insights })}
+          className="dd-btn-quiet"
+        >
+          Export report
+        </button>
       </div>
-
-      {insightsLoading && (
-        <div className="dd-card dd-insights-loading" role="status">
-          <LoadingDots />
-          <p className="dd-loading-text">AI is reading the column list, first rows and quality results...</p>
-        </div>
-      )}
 
       {!insightsLoading && (
         <AiNotice message={aiError}>
-          The quality results below don&apos;t need AI, and neither does <Link to={ROUTES.QUERY}>SQL on the Query page</Link>.{" "}
-          <button type="button" className="dd-link-btn" onClick={generateInsights}>
-            Try AI again
-          </button>
+          The quality results below don&apos;t need AI, and neither does <Link to={ROUTES.QUERY}>SQL on the Query page</Link>.
         </AiNotice>
       )}
 
-      {topIssue && steps.length > 0 && (
-        <div className="dd-card dd-card--accent-border">
-          <h3 className="dd-card-title">Start here</h3>
-          <p className="dd-insights-summary">{topIssue.issue.description}</p>
-          <ul className="dd-insights-steps">
-            {steps.map((step, i) => (
-              <li key={i}>{step}</li>
-            ))}
-          </ul>
+      {insightsLoading ? (
+        <div className="dd-card dd-insights-loading" role="status">
+          <LoadingDots />
+          <p className="dd-loading-text">AI is writing the summary...</p>
+        </div>
+      ) : (
+        <div className="dd-card dd-ask-ai">
+          <p>
+            This sends Google Gemini {SENDS.insights}. A second table isn&apos;t sent. Nothing is sent until you click.
+          </p>
+          <button type="button" className="dd-btn-primary" onClick={generateInsights}>
+            {insights ? "Write it again" : "Write AI summary"}
+          </button>
         </div>
       )}
 
-      {typeof insights?.summary === "string" && insights.summary.trim() && (
-        <div className="dd-card dd-card--accent-border">
-          <p className="dd-insights-summary">{insights.summary}</p>
-        </div>
-      )}
-
-      {insights?.key_stats?.length > 0 && (
-        <div className="dd-key-stats-grid">
-          {insights.key_stats.map((s, i) => (
-            <div key={i} className="dd-stat-card">
-              <div className="dd-kstat-icon">{s.icon}</div>
-              <div className="dd-kstat-value">{s.value}</div>
-              <div className="dd-kstat-label">{s.label}</div>
+      {insights && (
+        <>
+          <AdviceCard advice={insights.advice} />
+          {insights.summary && (
+            <div className="dd-card dd-card--accent-border">
+              <p className="dd-insights-summary">{insights.summary}</p>
             </div>
-          ))}
-        </div>
+          )}
+          {insights.key_stats.length > 0 && (
+            <div className="dd-key-stats-grid">
+              {insights.key_stats.map((s, i) => (
+                <div key={i} className="dd-stat-card">
+                  <div className="dd-kstat-icon">{s.icon}</div>
+                  <div className="dd-kstat-value">{s.value}</div>
+                  <div className="dd-kstat-label">{s.label}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <DataQualityCard qualityReport={qualityReport} />

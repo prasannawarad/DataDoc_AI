@@ -45,12 +45,12 @@ export function TourPanel() {
   return (
     <section className="dd-tour" aria-label="Guided tour">
       <div className="dd-tour-head">
-        <h3 className="dd-card-title">
+        <h2 className="dd-card-title">
           Guided tour{" "}
           <span className="dd-card-title-inline">
             {doneCount} of {TOUR_QUESTIONS.length} done · no AI needed
           </span>
-        </h3>
+        </h2>
         <button type="button" className="dd-link-btn" onClick={() => setTourOpen(false)}>
           Hide
         </button>

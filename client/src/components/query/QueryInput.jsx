@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
+import { SENDS } from "../../lib/aiPayload.js";
 import { quoteIdent } from "../../lib/sqlParser.js";
 
 /** Starter queries that run at once, without the AI. */
@@ -74,7 +75,7 @@ export function QueryInput() {
             , and the second one is <code>{secondTable.name}</code>
           </>
         )}
-        . Plain English goes to the AI.{" "}
+        . Plain English sends Google Gemini {SENDS.query}{secondTable && ", from both tables"}.{" "}
         <span className="dd-shortcuts">
           <kbd>/</kbd> to focus, <kbd>Enter</kbd> to run, <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line.
         </span>

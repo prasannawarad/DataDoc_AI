@@ -11,9 +11,9 @@ export function DataQualityCard({ qualityReport }) {
   return (
     <div className="dd-card">
       <div className="dd-dq-header">
-        <h3 className="dd-card-title" style={{ marginBottom: 0 }}>
+        <h2 className="dd-card-title" style={{ marginBottom: 0 }}>
           Data Quality
-        </h3>
+        </h2>
         <div className="dd-dq-score" style={{ color }}>
           {score}/100
         </div>

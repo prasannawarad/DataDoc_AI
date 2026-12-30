@@ -991,7 +991,7 @@ kbd {
 }
 
 .dd-null {
-  opacity: 0.5;
+  color: #8494aa;
   font-style: italic;
 }
 
@@ -1020,6 +1020,54 @@ kbd {
 
 .dd-btn-quiet--accent {
   color: var(--accent);
+}
+
+.dd-reading {
+  text-align: center;
+}
+
+.dd-file-notes {
+  list-style: none;
+  margin-bottom: 16px;
+  padding: 10px 16px;
+  border-left: 3px solid var(--accent2);
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+section .dd-file-notes {
+  margin: 10px 0 0;
+  background: var(--surface2);
+}
+
+.dd-advice {
+  list-style: none;
+}
+
+.dd-advice > li + li {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.dd-advice-why {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.dd-ask-ai {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.dd-retry {
+  margin-top: 12px;
 }
 
 /* Query page */
@@ -1496,6 +1544,7 @@ textarea.dd-input {
   }
 
   .dd-sample,
+  .dd-ask-ai,
   .dd-tour-now,
   .dd-join {
     flex-direction: column;

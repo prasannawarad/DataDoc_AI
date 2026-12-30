@@ -21,8 +21,17 @@ function parseJsonAnswer(text) {
   }
 }
 
+/** Null if it isn't JSON: without a proxy, a static host answers with the app's own HTML page. */
+function readJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 /** The only place that talks to the AI, always through the proxy. Failures become an AiError. */
-async function askProxy(path, prompt, temperature, signal) {
+async function askProxy(path, payload, signal) {
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   let res;
   let body;
@@ -30,14 +39,10 @@ async function askProxy(path, prompt, temperature, signal) {
     res = await fetch(buildApiUrl(path), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt, temperature }),
+      body: JSON.stringify(payload),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
-    // Without a proxy, a static host answers with the app's own HTML page, so this is not JSON.
-    body = await res.json().catch((err) => {
-      if (err instanceof SyntaxError) return null;
-      throw err;
-    });
+    body = readJson(await res.text());
   } catch {
     throw new AiError(timeout.aborted ? "The AI took too long to answer." : "The AI can't be reached right now.");
   }
@@ -51,10 +56,7 @@ async function askProxy(path, prompt, temperature, signal) {
 }
 
 export function useGemini() {
-  const callGeminiJson = useCallback((prompt, temperature = 0.3) => askProxy("/api/query", prompt, temperature), []);
-  const callGeminiInsightsJson = useCallback(
-    (prompt, temperature = 0.5, signal) => askProxy("/api/insights", prompt, temperature, signal),
-    []
-  );
+  const callGeminiJson = useCallback((payload) => askProxy("/api/query", payload), []);
+  const callGeminiInsightsJson = useCallback((payload, signal) => askProxy("/api/insights", payload, signal), []);
   return { callGeminiJson, callGeminiInsightsJson };
 }

@@ -7,7 +7,7 @@ export function QueryHistory() {
 
   return (
     <div className="dd-query-sidebar">
-      <h3 className="dd-sidebar-title">History</h3>
+      <h2 className="dd-sidebar-title">History</h2>
       {queryHistory.map((q, i) => (
         <button
           key={q.id}

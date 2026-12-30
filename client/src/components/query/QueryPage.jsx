@@ -23,7 +23,7 @@ export function QueryPage() {
   return (
     <div className="dd-page-animate">
       <div className="dd-page-header">
-        <h2 className="dd-page-title">Query</h2>
+        <h1 className="dd-page-title">Query</h1>
         <p className="dd-page-desc">Use SQL or plain English. Queries only read your data, never change it.</p>
       </div>
 
@@ -61,7 +61,7 @@ export function QueryPage() {
               <div className="dd-card">
                 <div className="dd-sql-header">
                   <div>
-                    <h3 className="dd-result-title">{activeQuery.question}</h3>
+                    <h2 className="dd-result-title">{activeQuery.question}</h2>
                     <p className="dd-sql-explain">{activeQuery.explanation}</p>
                   </div>
                   <button
@@ -95,7 +95,7 @@ export function QueryPage() {
 
           {queryHistory.length === 0 && !queryLoading && (
             <div className="dd-card dd-empty-query">
-              <h3 className="dd-empty-title">No queries yet</h3>
+              <h2 className="dd-empty-title">No queries yet</h2>
               <p className="dd-empty-desc">Results show up here, and every query you run is kept in the history.</p>
             </div>
           )}

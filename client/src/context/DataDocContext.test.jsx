@@ -11,9 +11,9 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let ctx;
 let root;
 const Probe = () => ((ctx = useDataDoc()), null);
-const file = (name, text) => ({ name, text: async () => text });
+const file = (name, text) => ({ name, arrayBuffer: async () => new TextEncoder().encode(text).buffer });
 const upload = (f) => act(async () => ctx.handleFileUpload({ target: { files: [f] } }));
-const aiReplies = (reply) => vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ text: JSON.stringify(await reply) }) })));
+const aiReplies = (reply) => vi.stubGlobal("fetch", vi.fn(async () => Response.json({ text: JSON.stringify(await reply) })));
 
 beforeEach(async () => {
   vi.stubGlobal("fetch", vi.fn(() => { throw new Error("No AI in this test"); }));
@@ -54,7 +54,7 @@ it("adds and clears a second table", async () => {
   await act(async () => ctx.runSql(ctx.joinSuggestions[0].sql));
   expect(ctx.activeQuery.result.rows).toHaveLength(1);
   await act(async () => ctx.addSecondTable(file("bad.csv", "only")));
-  expect(ctx.error).toMatch(/Failed to parse CSV/);
+  expect(ctx.error).toMatch(/Couldn't read bad.csv/);
   expect(ctx.secondTable.name).toBe("my_teams");
   await act(async () => ctx.clearSecondTable());
   expect(ctx.secondTable).toBeNull();
@@ -94,14 +94,14 @@ it("drops an AI answer that arrives after a new file", async () => {
   expect(ctx).toMatchObject({ queryLoading: false, error: "", queryHistory: [] });
 });
 
-const html = { ok: true, status: 200, json: async () => JSON.parse("<!DOCTYPE html>") };
+const html = (status) => new Response("<!DOCTYPE html>", { status });
 it.each([
   ["the proxy can't be reached", () => Promise.reject(new TypeError("Failed to fetch")), /can't be reached/],
-  ["the site answers with its HTML page", async () => html, /isn't set up on this site/],
-  ["the route is missing", async () => ({ ...html, ok: false, status: 404 }), /isn't set up on this site/],
-  ["the key is missing", async () => ({ ok: false, status: 503, json: async () => ({ error: "Server is not configured with GEMINI_API_KEY." }) }), /isn't set up on this site/],
-  ["the quota is used up", async () => ({ ...html, ok: false, status: 429 }), /limit/],
-  ["the AI answers with prose", async () => ({ ok: true, status: 200, json: async () => ({ text: "Sorry, no." }) }), /couldn't be read/],
+  ["the site answers with its HTML page", async () => html(200), /isn't set up on this site/],
+  ["the route is missing", async () => html(404), /isn't set up on this site/],
+  ["the key is missing", async () => Response.json({ error: "Server is not configured with GEMINI_API_KEY." }, { status: 503 }), /isn't set up on this site/],
+  ["the quota is used up", async () => html(429), /limit/],
+  ["the AI answers with prose", async () => Response.json({ text: "Sorry, no." }), /couldn't be read/],
 ])("explains it when %s, and SQL still works", async (_, reply, message) => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal("fetch", vi.fn(reply));
@@ -121,13 +121,11 @@ it.each([
 });
 
 it("stops an insights request when a new file loads, and never shows the old file's answer", async () => {
-  vi.useFakeTimers();
-  try {
     let answer;
     let signal;
     vi.stubGlobal("fetch", vi.fn((_, options) => {
       signal = options.signal;
-      return new Promise((resolve) => (answer = (summary) => resolve({ ok: true, json: async () => ({ text: JSON.stringify({ summary }) }) })));
+      return new Promise((resolve) => (answer = (summary) => resolve(Response.json({ text: JSON.stringify({ summary }) }))));
     }));
     await upload(file("old.csv", "id,v\n1,2\n"));
     await act(async () => void ctx.generateInsights());
@@ -143,11 +141,7 @@ it("stops an insights request when a new file loads, and never shows the old fil
     await act(async () => void ctx.generateInsights());
     await act(async () => answer("about new"));
     await act(async () => answerOld("about old"));
-    await act(async () => vi.advanceTimersByTimeAsync(10_000));
     expect(ctx).toMatchObject({ insightsLoading: false, aiError: "", insights: { summary: "about new" } });
-  } finally {
-    vi.useRealTimers();
-  }
 });
 
 it("asks for insights once, even if two pages ask", async () => {
@@ -164,4 +158,26 @@ it("puts the sample customers back without losing the history", async () => {
   await act(async () => ctx.restoreSampleCustomers());
   expect(ctx.secondTable.name).toBe("customers");
   expect(ctx.queryHistory).toHaveLength(1);
+});
+
+it("one insights request brings advice for the top three issues", async () => {
+  await act(async () => ctx.loadSample());
+  aiReplies({ summary: "S", issue_advice: [1, 2, 3].map((issue) => ({ issue, explanation: `why ${issue}`, steps: ["do"] })) });
+  await act(async () => ctx.generateInsights());
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(ctx.insights.advice.map((a) => a.explanation)).toEqual(["why 1", "why 2", "why 3"]);
+  const sent = JSON.parse(fetch.mock.calls[0][1].body);
+  expect(sent.sampleRows).toHaveLength(5);
+  expect(sent.quality.issues[0].description).toBe(ctx.insights.advice[0].issue.description);
+});
+
+it("only the newest file counts, even if an older one finishes later", async () => {
+  let finish;
+  const slow = { name: "slow.csv", arrayBuffer: () => new Promise((r) => (finish = () => r(new TextEncoder().encode("a\n1").buffer))) };
+  await upload(slow);
+  expect(ctx.readingFile.name).toBe("slow.csv");
+  await act(async () => ctx.loadSample());
+  expect(ctx.readingFile).toBeNull();
+  await act(async () => finish());
+  expect(ctx.fileName).toBe("sample_retail_orders.csv");
 });

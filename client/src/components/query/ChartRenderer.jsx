@@ -22,12 +22,15 @@ const TRACES = {
   }),
 };
 
-function buildChart({ rows }, chartType, { x_column, y_column, title }) {
-  const x = rows.map((r) => (isMissing(r[x_column]) ? "(blank)" : typeof r[x_column] === "string" ? showValue(r[x_column]) : r[x_column]));
+/** Plotly turns <b>, <a href> and &amp; in any text into markup, so data must be escaped. */
+const plain = (text) => showValue(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+export function buildChart({ rows }, chartType, { x_column, y_column, title }) {
+  const x = rows.map((r) => (isMissing(r[x_column]) ? "(blank)" : typeof r[x_column] === "string" ? plain(r[x_column]) : r[x_column]));
   const y = rows.map((r) => toNumber(r[y_column]));
   const axis = { gridcolor: "#1E293B", linecolor: "#334155", automargin: true };
   const layout = {
-    title: { text: title || "", font: { family: MONO, size: 14, color: "#CBD5E1" } },
+    title: { text: plain(title || ""), font: { family: MONO, size: 14, color: "#CBD5E1" } },
     paper_bgcolor: "transparent",
     plot_bgcolor: "transparent",
     font: { family: MONO, color: "#94A3B8", size: 11 },
@@ -47,7 +50,7 @@ export function ChartRenderer({ data, chartType, config }) {
   const [status, setStatus] = useState("loading");
   const [attempt, setAttempt] = useState(0);
   const { x_column, y_column, title } = config ?? {};
-  const canDraw = chartType in TRACES && data.rows.length > 0 && data.columns.includes(x_column) && data.columns.includes(y_column);
+  const canDraw = Object.hasOwn(TRACES, chartType) && data.rows.length > 0 && data.columns.includes(x_column) && data.columns.includes(y_column);
 
   useEffect(() => {
     if (!canDraw) return;

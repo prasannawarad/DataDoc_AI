@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { createEntry, looksLikeSql, pickChart } from "./queryEntry.js";
-import { buildNlToSqlPrompt } from "./gemini.js";
-import { AGGREGATES, FUNCTIONS } from "./sqlParser.js";
 
 describe("pickChart", () => {
   const chart = (columns, ...cells) => pickChart({ columns, rows: cells.map((c) => Object.fromEntries(columns.map((k, i) => [k, c[i]]))) });
@@ -28,17 +26,6 @@ it("createEntry has the shape the pages read, with unique ids", () => {
 it("looksLikeSql tells SQL from English", () => {
   expect(["select * from data where x = 1", "SELECT c.id\nFROM customers c"].map((s) => looksLikeSql(s, ["data", "customers"]))).toEqual([true, true]);
   expect(["Select the best customers from the west", "What is the total?"].map((s) => looksLikeSql(s, ["data"]))).toEqual([false, false]);
-});
-
-describe("NL to SQL prompt", () => {
-  it("names every function the engine has, and the second table only when there is one", () => {
-    const alone = buildNlToSqlPrompt("SCHEMA-1", "How many?");
-    for (const fn of [...AGGREGATES, ...Object.keys(FUNCTIONS)]) expect(alone).toContain(fn);
-    expect(alone).toContain('The only table is "data"');
-    const both = buildNlToSqlPrompt("SCHEMA-1", "How many?", { name: "customers", schemaDesc: "SCHEMA-2" });
-    expect(both).toContain("SCHEMA-2");
-    expect(both).toContain("INNER JOIN customers ON");
-  });
 });
 
 it("createEntry survives any shape of AI answer", () => {

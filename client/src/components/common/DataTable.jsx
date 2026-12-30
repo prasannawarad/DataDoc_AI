@@ -1,10 +1,10 @@
-import { isMissing, showValue } from "../../lib/values.js";
+import { formatNumber, isMissing, showValue } from "../../lib/values.js";
 
 const MAX_CELL = 200;
 
-function Cell({ value }) {
+function Cell({ value, column }) {
   if (isMissing(value)) return <span className="dd-null">null</span>;
-  if (typeof value === "number") return value.toLocaleString();
+  if (typeof value === "number") return <span title={String(value)}>{formatNumber(value, column)}</span>;
   return showValue(value).slice(0, MAX_CELL);
 }
 
@@ -25,7 +25,7 @@ export function DataTable({ columns, rows, label }) {
             <tr key={i}>
               {columns.map((c) => (
                 <td key={c}>
-                  <Cell value={row[c]} />
+                  <Cell value={row[c]} column={c} />
                 </td>
               ))}
             </tr>

@@ -1,13 +1,13 @@
 import { useState, useCallback, useRef } from "react";
 import { executeQuery } from "../lib/sqlEngine.js";
-import { buildNlToSqlPrompt } from "../lib/gemini.js";
+import { queryPayload } from "../lib/aiPayload.js";
 import { AiError } from "./useGemini.js";
 import { createEntry, looksLikeSql } from "../lib/queryEntry.js";
 
 /** Runs SQL and AI questions, and keeps the history. */
 export function useQueryEngine({
   csvData,
-  schemaDesc,
+  columnTypes,
   columns,
   secondTable,
   callGeminiJson,
@@ -63,7 +63,7 @@ export function useQueryEngine({
     setError("");
     setAiError("");
     try {
-      const parsed = await callGeminiJson(buildNlToSqlPrompt(schemaDesc, question, secondTable));
+      const parsed = await callGeminiJson(queryPayload(question, [{ name: "data", rows: csvData, columns, columnTypes }, secondTable].filter(Boolean)));
       if (session.current !== startedIn) return;
       if (!parsed || typeof parsed.sql !== "string" || !parsed.sql.trim()) {
         throw new Error("There was no SQL in it.");
@@ -81,7 +81,7 @@ export function useQueryEngine({
     } finally {
       if (session.current === startedIn) setQueryLoading(false);
     }
-  }, [nlQuery, csvData, queryLoading, schemaDesc, secondTable, callGeminiJson, setError, setAiError, execute, runSql]);
+  }, [nlQuery, csvData, queryLoading, columns, columnTypes, secondTable, callGeminiJson, setError, setAiError, execute, runSql]);
 
   const resetQuerySession = useCallback(() => {
     session.current++;

@@ -10,23 +10,23 @@ vi.mock("./lib/plotly.js", () => ({ loadPlotly: vi.fn() }));
 
 const click = (name, scope = screen) => fireEvent.click(scope.getByRole("button", { name }));
 const goTo = (page) => fireEvent.click(screen.getByRole("link", { name: page }));
-const csv = (name, text) => Object.assign(new File([text], name), { text: async () => text });
+const csv = (name, text) => Object.assign(new File([text], name), { arrayBuffer: async () => new TextEncoder().encode(text).buffer });
 const upload = (file) => fireEvent.change(screen.getByLabelText("CSV file"), { target: { files: [file] } });
 const box = () => screen.getByLabelText("Question or SQL");
 const ask = (text) => {
   fireEvent.change(box(), { target: { value: text } });
   fireEvent.keyDown(box(), { key: "Enter" });
 };
-const answer = (value) => ({ ok: true, status: 200, json: async () => ({ text: JSON.stringify(value) }) });
+const answer = (value) => Response.json({ text: JSON.stringify(value) });
 /** What a static host sends when there is no API: the app's own page, with status 200. */
-const htmlPage = { ok: true, status: 200, json: async () => JSON.parse("<!DOCTYPE html>") };
+const htmlPage = () => new Response("<!DOCTYPE html>");
 
 let newPlot;
 beforeEach(() => {
   newPlot = vi.fn();
   loadPlotly.mockReset().mockResolvedValue({ newPlot, purge: vi.fn() });
   vi.stubGlobal("scrollTo", vi.fn());
-  vi.stubGlobal("fetch", vi.fn(async () => htmlPage));
+  vi.stubGlobal("fetch", vi.fn(async () => htmlPage()));
   render(
     <MemoryRouter>
       <DataDocProvider>
@@ -127,11 +127,15 @@ it("when the AI is missing, says so and keeps SQL working", async () => {
 it("Insights keeps the quality results when the AI fails, and can try again", async () => {
   click("Try it with sample data");
   goTo("Insights");
+  expect(screen.getByText("59/100")).toBeTruthy();
+  expect(screen.getByText(/the first 5 rows/)).toBeTruthy();
+  expect(fetch).not.toHaveBeenCalled(); // Nothing leaves the browser until the button is pressed.
+  click("Write AI summary");
   expect((await screen.findByRole("alert")).textContent).toMatch(/AI isn't set up/);
-  expect(screen.getByText("52/100")).toBeTruthy();
+  expect(screen.getByText("59/100")).toBeTruthy();
   expect(screen.getByText("4 duplicate rows (2%)")).toBeTruthy();
   expect(fetch).toHaveBeenCalledTimes(1);
-  click("Try AI again");
+  click("Write AI summary");
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   await screen.findByRole("alert");
 });
@@ -139,16 +143,17 @@ it("Insights keeps the quality results when the AI fails, and can try again", as
 it("Insights for a new file never shows the previous file's answer", async () => {
   const replies = [];
   fetch.mockImplementation(() => new Promise((resolve) => replies.push((summary) => resolve(answer({ summary })))));
-  // No quality issues in either file, so each needs a single request.
   upload(csv("old.csv", "id,v\n1,2\n2,3\n"));
   await screen.findByRole("heading", { name: "Explore" });
   goTo("Insights");
+  click("Write AI summary");
   await waitFor(() => expect(replies).toHaveLength(1));
 
   fireEvent.click(screen.getByRole("link", { name: /DataDoc/ }));
   upload(csv("new.csv", "id,w\n1,2\n2,3\n"));
   await screen.findByRole("heading", { name: "Explore" });
   goTo("Insights");
+  click("Write AI summary");
   await waitFor(() => expect(replies).toHaveLength(2));
 
   replies[0]("About the old file");
@@ -185,4 +190,38 @@ it("keeps the table and offers a retry when the chart library fails to load", as
   click("Try again");
   await waitFor(() => expect(newPlot).toHaveBeenCalledTimes(1));
   expect(screen.queryByText(/The chart couldn't load/)).toBeNull();
+});
+
+it("an AI answer of the wrong shape can't break the page", async () => {
+  fetch.mockImplementation(async () => answer({ sql: "SELECT * FROM data", explanation: { a: 1 }, chart_type: ["x"], chart_config: { x_column: {}, title: {} } }));
+  click("Try it with sample data");
+  ask("Show everything");
+  expect(await screen.findByRole("heading", { name: "Show everything" })).toBeTruthy();
+  expect(screen.getByText("(first 100 of 204 rows)")).toBeTruthy();
+});
+
+it("a page that crashes keeps the loaded file", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  loadPlotly.mockImplementation(() => { throw new Error("crash"); });
+  click("Try it with sample data");
+  click("Rows per region");
+  expect(screen.getByRole("alert").textContent).toMatch(/file and query history are still here/);
+  loadPlotly.mockResolvedValue({ newPlot, purge: vi.fn() });
+  click("Try again");
+  expect(screen.getByRole("heading", { name: "Rows per region" })).toBeTruthy();
+});
+
+it("shows that a file is being read", async () => {
+  upload(Object.assign(new File(["x"], "big.csv"), { arrayBuffer: () => new Promise(() => {}) }));
+  expect(await screen.findByText(/Reading big.csv/)).toBeTruthy();
+});
+
+it("lists rows that don't fit the header, without offering a fix", async () => {
+  upload(csv("bad.csv", "name;city\nSmith; John;Dallas\nAna;Austin\nBo;Waco\n"));
+  const issue = (await screen.findByText(/1 row has more cells than the header \(line 2\)/)).closest("li");
+  expect(screen.getByText(/separated by semicolons/)).toBeTruthy();
+  expect(within(issue).queryByRole("button", { name: "Show fix" })).toBeNull();
+  click("Show rows", within(issue));
+  expect(screen.getByText("(1 row)")).toBeTruthy();
+  expect(screen.getByText("Dallas")).toBeTruthy();
 });
