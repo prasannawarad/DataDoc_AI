@@ -33,7 +33,8 @@ To try it, run the app and click **Try it with sample data** on the [first page]
 
 Without AI:
 
-- **Quality checks**: missing values, duplicate rows, outliers, text in number columns, mixed spellings, and columns with too many values to group by
+- **Quality checks**: missing values, duplicate rows, outliers, text in number columns, mixed spellings, columns with too many values to group by, and rows with more or fewer cells than the header (with line numbers)
+- **Careful reading**: finds the delimiter (comma, semicolon, tab, pipe), day-first dates, decimal commas and older text encodings, and says when it did. No cell is dropped
 - **Problem and fix queries**: each issue has one query for the rows and one for a cleaned result. They only read. The app never changes your file or the loaded data
 - **SQL engine** written for this project: `GROUP BY`, `HAVING`, `IN`, `BETWEEN`, `IS NULL`, one `INNER JOIN` and more ([full list](PROJECT_STATE.md#sql-engine))
 - **Column profiles** with a role and a reason
@@ -44,13 +45,22 @@ Without AI:
 With a Gemini key:
 
 - **Plain English to SQL**
-- **Written summary** with findings and advice for the top issues
+- **Written summary** with findings and advice for the top three issues
 
 If the AI is missing, over its limit or slow, the app says so and the rest keeps working.
 
+## What leaves the browser
+
+Files are parsed and queried in the browser. Nothing is sent until you use an AI feature:
+
+- **A plain English question** sends the question, the row count, and each column's name, type, number of distinct values and up to 3 example values (40 characters each). With two tables open, it sends this for both.
+- **Write AI summary** sends the same column details for the main table, its first 5 rows (cells cut to 80 characters), the quality score and up to 20 issue descriptions, which can quote values. The second table isn't sent.
+
+The server passes this to the Google Gemini API. A very small file can fit in that sample completely, so don't use the AI features on data you can't share. The code is `client/src/lib/aiPayload.js`.
+
 ## Architecture
 
-Data stays client-side (CSV parsing + SQL execution). Gemini calls are proxied through an Express server to keep the API key off the frontend.
+CSV parsing, checks and SQL run in the browser, with files read in a Web Worker. AI requests go through a small server that keeps the API key off the page. The browser sends data, not a prompt: the server checks it and writes the prompt itself (`server/src/prompts.js`), so the API is no use as a free general Gemini proxy. It also refuses requests from other sites. This protects the quota. It is not a login, and a script can still fake its origin.
 
 **Flow:**
 
@@ -108,7 +118,7 @@ This starts **both** processes: the **Vite** dev server (default **http://localh
 npm test
 ```
 
-This runs the client's Vitest tests. GitHub Actions runs them and the build on every push and pull request.
+This runs the client's Vitest tests, then the server's tests (Express and the Netlify function, with a fake Gemini). GitHub Actions runs them and the build on every push and pull request.
 
 ## Deploy
 
@@ -116,7 +126,9 @@ This runs the client's Vitest tests. GitHub Actions runs them and the build on e
 
 ## Known limitations
 
-The free Gemini API tier limits requests per minute and per day. Insights generation makes up to **four sequential calls** (one base report plus up to three per-issue requests). If the app says the free limit is used up, wait about **60 seconds** and use **Try AI again** on the Insights page.
+- The free Gemini tier limits requests per minute and per day. A question or a summary is one request from the app, but when Gemini is busy the server retries, up to five calls in all. If the app says the limit is used up, wait a minute, or until the next day.
+- Everything is held in memory. In Chromium on an Apple Silicon Mac, a 53 MB file with 550,000 rows opened in about 6 seconds. The app warns above 25 MB. A page reload loses the file and the history.
+- Dates such as 03/04/2024 are read as month first if no row in the column shows otherwise. The app says so when it had to guess.
 
 ## Tech stack
 

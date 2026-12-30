@@ -27,8 +27,8 @@ DataDoc_AI/
 │       ├── lib/
 │       │   ├── values.js          # Missing / number / date rules shared by everything below
 │       │   ├── csvParser.js       # CSV parsing (quotes, newlines in cells, CRLF, BOM, header names)
-│       │   ├── schemaInference.js # inferColumnTypes + schemaDesc builder
-│       │   ├── dataset.js         # buildDataset(): the whole CSV → profile pipeline
+│       │   ├── schemaInference.js # inferColumnTypes()
+│       │   ├── dataset.js         # readCsvText() decoding, buildDataset(): the whole CSV → profile pipeline
 │       │   ├── sqlParser.js       # SQL text ⇄ syntax tree
 │       │   ├── sqlEngine.js       # executeQuery(): runs the tree
 │       │   ├── dataQuality.js     # runQualityChecks() + detectors (source of truth)
@@ -38,10 +38,10 @@ DataDoc_AI/
 │       │   ├── queryEntry.js      # History entries, default chart, SQL-or-English check
 │       │   ├── sampleData.js      # Built-in orders + customers CSVs, TOUR_QUESTIONS
 │       │   ├── issueRanking.js    # rankIssues() + column usage extraction
-│       │   ├── issueInsights.js   # buildIssueInsightPrompt() only (no network)
-│       │   ├── gemini.js          # prompt templates only (no network)
+│       │   ├── aiPayload.js       # Exactly what the AI features send
 │       │   ├── insightsAnswer.js  # Keeps only the parts of the AI's report the page can show
-│       │   ├── csvFile.js         # Error text for files that aren't CSV
+│       │   ├── openCsv.js         # File → dataset, through datasetWorker.js
+│       │   ├── datasetWorker.js   # Runs the pipeline off the main thread
 │       │   ├── plotly.js          # Loads the chart library on first use
 │       │   └── reportExport.js    # report generator + download utility
 │       ├── styles/
@@ -57,6 +57,7 @@ DataDoc_AI/
 │           │   ├── ExplorePage.jsx
 │           │   ├── ColumnProfileCards.jsx
 │           │   ├── SecondTablePanel.jsx
+│           │   ├── FileNotes.jsx
 │           │   ├── StatsGrid.jsx
 │           │   ├── PreviewChart.jsx
 │           │   └── DataQualityHub.jsx
@@ -77,18 +78,21 @@ DataDoc_AI/
 │               ├── AiNotice.jsx
 │               ├── DataTable.jsx
 │               ├── ErrorBanner.jsx
+│               ├── ErrorBoundary.jsx
 │               └── LoadingDots.jsx
 ├── server/                        # Express proxy for Gemini
 │   ├── package.json
-│   ├── .env.example
 │   └── src/
-│       ├── index.js               # Express app, CORS, rate limit, /api routes
-│       ├── middleware/rateLimit.js
-│       └── routes/gemini.js       # POST /api/query + /api/insights
+│       ├── index.js               # Reads the environment, starts the server
+│       ├── app.js                 # Express app: CORS, origin check, rate limit, POST /api/query + /api/insights
+│       ├── askGemini.js           # Calls Gemini. Shared with the Netlify function
+│       └── prompts.js             # Checks the input and writes the prompts. Shared too
 ├── README.md
 ├── LICENSE
 ├── render.yaml
-├── vercel.json
+├── netlify.toml
+├── netlify/functions/gemini.mjs    # The same API on Netlify
+├── .env.example                   # For server/.env and client/.env
 ├── CHAT_BRAINSTORM.md             # Consolidated brainstorm notes
 └── PROJECT_STATE.md               # (this file)
 ```
@@ -99,25 +103,31 @@ DataDoc_AI/
 
 ### Core system pipeline (deterministic)
 
-**Upload → parse → infer → quality → store in context**
+**Upload → decode → parse → infer → quality → store in context** (the middle steps run in a Web Worker)
 
 - **Pipeline**: `client/src/lib/dataset.js` (`buildDataset`)
 - **CSV parsing**: `client/src/lib/csvParser.js`
 - **Schema inference**: `client/src/lib/schemaInference.js`
-  - infers per-column types (number/string/date) from the first 50 rows; date formats are listed in `values.js`, and slash dates are read as month/day/year
-  - builds a schema description string used in prompting (`schemaDesc`)
+  - infers per-column types (number/string/date) from the first 1,000 values; formats are listed in `values.js`
+- **Reading choices**: whenever the file needed interpreting, `dataset.notes` says how, and `FileNotes` shows it
+  - delimiter: the one that splits the first 20 rows most evenly
+  - rows longer than the header get `extra_1`... columns; long and short rows are quality issues with line numbers
+  - day-first dates (any day above 12 in the column), and dotted or dashed dates, are rewritten as `2024-12-31`. Columns that fit both orders are read as month first (dots: day first), and the profile says so
+  - decimal commas become points in files not separated by commas
+  - `1,100` and `$1,100` count as numbers everywhere, and keep their text
+  - `02139` keeps its column text. It sorts by value, but only equals the text `02139`, or the bare number 2139 in SQL. So joins on ZIP codes don't match `2139`
 - **Data quality engine**: `client/src/lib/dataQuality.js`
   - runs automatically on upload
   - outputs a stable structure:
     - `{ issues: Issue[], score: number, summary: { total, high, medium, low, score } }`
 - **Single source of truth**: `client/src/context/DataDocContext.jsx`
-  - stores `columnProfile`, `secondTable`, `isSample`, `csvData`, `columns`, `columnTypes`, `schemaDesc`, derived `schema`, and `qualityReport`
+  - stores `columnProfile`, `secondTable`, `isSample`, `notes`, `csvData`, `columns`, `columnTypes` and `qualityReport`
 
 ### Query engine (secondary, still supported)
 
 **NL input → Gemini → SQL JSON → custom SQL engine → results → history**
 
-- **Prompt template**: `client/src/lib/gemini.js` (`buildNlToSqlPrompt`)
+- **Input**: `queryPayload()` in `client/src/lib/aiPayload.js`; the prompt is written by `server/src/prompts.js`
 - **Gemini network entrypoint**: `client/src/hooks/useGemini.js`
   - proxy-only: `POST /api/query` and `POST /api/insights`
   - uses optional `VITE_API_BASE_URL` to target API origin; otherwise uses relative `/api/*`
@@ -134,7 +144,8 @@ DataDoc_AI/
 - Empty cells and the text `null` are NULL. NULL never matches a comparison, and sorts last
 - Column names and text comparisons ignore case. `GROUP BY` and `DISTINCT` don't
 - Text in a number column is skipped by `SUM` and `AVG`
-- The grammar is described to the AI in `buildNlToSqlPrompt` (`lib/gemini.js`). Change both together
+- Calculations keep full precision; values are rounded to 15 digits only when compared, grouped or shown
+- The grammar is described to the AI in `server/src/prompts.js`. Change both together (`aiPayload.test.js` checks the function list)
 
 ### Sample data, column profile, chips and joins
 
@@ -146,19 +157,11 @@ DataDoc_AI/
 
 `useGemini` turns every failure (no proxy, an HTML page instead of JSON, 429, timeout, unreadable answer) into an `AiError` with a message for the user. The context keeps it in `aiError`, apart from `error`, and `AiNotice` shows it on the Query and Insights pages. Opening a new file aborts a running insights request and drops its answer.
 
-### Data debugging (quality-first) Insights flow
+### Insights
 
-Insights generation now incorporates system quality output:
-
-- **Issue prioritization**: `client/src/lib/issueRanking.js`
-  - ranks by severity, query-column usage, and percent impact where available
-- **Per-issue explanations**:
-  - prompt builder: `client/src/lib/issueInsights.js` (`buildIssueInsightPrompt`)
-  - executed through the single Gemini entrypoint (`callGeminiInsights`)
-- **Debugging-first insights prompt**:
-  - `client/src/lib/gemini.js` (`buildDebuggingInsightsPrompt`)
-- **Context stores enriched insights**:
-  - adds `quality`, `ranked_issues`, `issue_insights` into the `insights` object
+- The page shows the quality results at once. The AI summary is asked for with a button, which says what will be sent
+- `rankIssues()` puts the issues in order (severity, columns used in queries, share of rows). One request returns the summary plus advice for the top three
+- `cleanInsights()` keeps the parts with the right shape and matches the advice to its issue
 
 ### Data Quality Hub UI (viewer-only)
 
@@ -170,7 +173,7 @@ Insights generation now incorporates system quality output:
 ### Report export utility (pure utility)
 
 - `client/src/lib/reportExport.js`
-  - generates a Markdown report (schema + quality issues + query history + insights text)
+  - generates a Markdown report (columns, quality issues, query history with row counts, AI summary)
   - triggers a browser download (`exportReport`)
 
 ---
@@ -199,15 +202,15 @@ Insights generation now incorporates system quality output:
 │ useCsvParser │  │ useQueryEngine │  │ generateInsights() │
 └──────┬───────┘  └──────┬─────────┘  └─────────┬─────────┘
        ▼                  ▼                      ▼
-  lib/csvParser      lib/gemini prompts      lib/issueRanking
-  lib/schemaInfer    useGemini (proxy)       lib/issueInsights prompts
-  lib/dataQuality    lib/sqlEngine           useGemini (proxy)
+  lib/csvParser      lib/aiPayload           lib/issueRanking
+  lib/schemaInfer    useGemini (proxy)       useGemini (proxy)
+  lib/dataQuality    lib/sqlEngine
 ```
 
 ### Data flow rules (current)
 
 - **Only `buildDataset` computes**:
-  - `columns`, `rows`, `columnTypes`, `schemaDesc`, `qualityReport`, `columnProfile`
+  - `columns`, `rows`, `columnTypes`, `notes`, `qualityReport`, `columnProfile`
 - **Only `useQueryEngine` executes**:
   - NL → SQL generation, `runSql`, `executeQuery` and `queryHistory` mutation
 - **A new file resets** history, insights and the second table
@@ -232,8 +235,9 @@ Insights generation now incorporates system quality output:
 ### Backend (proxy)
 
 - **Node.js** + **Express**
-- **CORS** configured via `CLIENT_ORIGIN`
-- **express-rate-limit**: 30 req/min on `/api/*`
+- **CORS and origin check** configured via `CLIENT_ORIGIN`. Requests with another origin, or none, get 403
+- **express-rate-limit**: 30 requests a minute per visitor on `/api/*`. `TRUST_PROXY=1` (set in `render.yaml`) makes it see visitors behind Render's proxy
+- Structured input only, checked and cut to size in `prompts.js`. This protects the quota; it is not authentication
 - Gemini proxy routes:
   - `POST /api/query`
   - `POST /api/insights`
@@ -247,7 +251,7 @@ Insights generation now incorporates system quality output:
 
 ## Tests
 
-`npm test` at the repo root (or in `client/`) runs Vitest. Tests sit next to the files in `client/src/lib`, plus `context/DataDocContext.test.jsx` for the hooks and `App.test.jsx` for the main flows through the pages (Testing Library, with the AI and Plotly faked). The Express server and the Netlify function have no tests. `.github/workflows/ci.yml` runs the tests and the build, with no secrets.
+`npm test` at the repo root runs the client and server tests. Client tests (Vitest) sit next to the files in `client/src/lib`, plus `context/DataDocContext.test.jsx` for the hooks and `App.test.jsx` for the main flows through the pages (Testing Library, with the AI and Plotly faked). `server/test/api.test.js` (Node's own test runner) runs the Express app and the Netlify function against a fake Gemini. `.github/workflows/ci.yml` runs all tests and the build, with no secrets.
 
 ---
 
