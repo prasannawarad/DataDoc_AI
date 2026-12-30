@@ -133,7 +133,7 @@ export const TOUR_QUESTIONS = [
   {
     id: "monthly",
     question: "How does revenue change month by month?",
-    explanation: "Adds up revenue for each month, leaving out the two oversized orders.",
+    explanation: "Adds up revenue for each month, leaving out the two oversized orders. The four duplicate orders are still counted.",
     sql: "SELECT DATE_TRUNC('month', order_date) AS month, SUM(revenue) AS revenue FROM data WHERE revenue < 1000 GROUP BY DATE_TRUNC('month', order_date) ORDER BY month",
     chart_type: "line",
     chart_config: { x_column: "month", y_column: "revenue", title: "Revenue by month" },
@@ -142,7 +142,7 @@ export const TOUR_QUESTIONS = [
   {
     id: "segments",
     question: "Which customer segments spend the most?",
-    explanation: "Joins orders to customers. Orders from customers missing in that table drop out.",
+    explanation: "Joins orders to customers. Orders from customers missing in that table drop out, and duplicate orders still count twice.",
     sql: "SELECT c.segment, COUNT(DISTINCT d.order_id) AS orders, SUM(d.revenue) AS revenue FROM data d INNER JOIN customers c ON d.customer_id = c.customer_id WHERE d.revenue < 1000 GROUP BY c.segment ORDER BY revenue DESC",
     chart_type: "bar",
     chart_config: { x_column: "segment", y_column: "revenue", title: "Revenue by customer segment" },
