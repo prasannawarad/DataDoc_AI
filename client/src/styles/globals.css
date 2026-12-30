@@ -1021,3 +1021,77 @@ textarea:focus {
 .dd-loading-insights-row {
   margin-bottom: 14px;
 }
+
+/* AI notice, insights */
+
+.dd-ai-notice {
+  background: rgba(255, 209, 102, 0.06);
+  border: 1px solid rgba(255, 209, 102, 0.25);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.dd-ai-notice-msg {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.dd-main a:not([class]) {
+  color: var(--accent);
+}
+
+.dd-ai-notice .dd-link-btn {
+  font-size: 13px;
+}
+
+.dd-page-header--split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dd-page-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.dd-btn-quiet {
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  color: var(--text-bright);
+  font: 600 13px "Sora", sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dd-btn-quiet:hover {
+  border-color: var(--accent);
+}
+
+.dd-btn-quiet:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.dd-insights-steps {
+  margin-top: 10px;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.dd-dq-score {
+  font: 800 14px "JetBrains Mono", monospace;
+}
+
+.dd-dq-foot {
+  margin-top: 14px;
+  font-size: 12px;
+}

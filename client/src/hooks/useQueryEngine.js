@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef } from "react";
 import { executeQuery } from "../lib/sqlEngine.js";
 import { buildNlToSqlPrompt } from "../lib/gemini.js";
+import { AiError } from "./useGemini.js";
 import { createEntry, looksLikeSql } from "../lib/queryEntry.js";
 
 /** Runs SQL and AI questions, and keeps the history. */
@@ -11,6 +12,7 @@ export function useQueryEngine({
   secondTable,
   callGeminiJson,
   setError,
+  setAiError,
 }) {
   const [nlQuery, setNlQuery] = useState("");
   const [queryHistory, setQueryHistory] = useState([]);
@@ -35,6 +37,7 @@ export function useQueryEngine({
     (sql, details = {}) => {
       if (!csvData) return null;
       setError("");
+      setAiError("");
       try {
         return execute(sql, details);
       } catch (err) {
@@ -42,14 +45,14 @@ export function useQueryEngine({
         return null;
       }
     },
-    [csvData, execute, setError]
+    [csvData, execute, setError, setAiError]
   );
 
   const submitQuery = useCallback(async () => {
     const question = nlQuery.trim();
-    if (!question || !csvData) return;
+    if (!question || !csvData || queryLoading) return;
 
-    // "Fix this" puts SQL in the question box, and people paste SQL too. Neither needs the AI.
+    // SQL typed in the question box doesn't need the AI.
     if (looksLikeSql(question, ["data", ...(secondTable ? [secondTable.name] : [])])) {
       if (runSql(question)) setNlQuery("");
       return;
@@ -58,11 +61,12 @@ export function useQueryEngine({
     const startedIn = session.current;
     setQueryLoading(true);
     setError("");
+    setAiError("");
     try {
       const parsed = await callGeminiJson(buildNlToSqlPrompt(schemaDesc, question, secondTable));
       if (session.current !== startedIn) return;
       if (!parsed || typeof parsed.sql !== "string" || !parsed.sql.trim()) {
-        throw new SyntaxError("AI did not return valid JSON with a sql field.");
+        throw new Error("There was no SQL in it.");
       }
       execute(parsed.sql, {
         question,
@@ -73,12 +77,11 @@ export function useQueryEngine({
       setNlQuery("");
     } catch (err) {
       if (session.current !== startedIn) return;
-      console.error(err);
-      setError(err instanceof SyntaxError ? "Failed to parse AI response. Try rephrasing your question." : err.message);
+      setAiError(err instanceof AiError ? err.message : `The AI's answer didn't work. ${err.message}`);
     } finally {
       if (session.current === startedIn) setQueryLoading(false);
     }
-  }, [nlQuery, csvData, schemaDesc, secondTable, callGeminiJson, setError, execute, runSql]);
+  }, [nlQuery, csvData, queryLoading, schemaDesc, secondTable, callGeminiJson, setError, setAiError, execute, runSql]);
 
   const resetQuerySession = useCallback(() => {
     session.current++;

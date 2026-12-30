@@ -6,7 +6,7 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { useGemini } from "../hooks/useGemini.js";
+import { AiError, useGemini } from "../hooks/useGemini.js";
 import { useQueryEngine } from "../hooks/useQueryEngine.js";
 import { useCsvParser } from "../hooks/useCsvParser.js";
 import { useSecondTable } from "../hooks/useSecondTable.js";
@@ -64,12 +64,19 @@ export function DataDocProvider({ children }) {
   const [insightsBootKey, setInsightsBootKey] = useState(0);
 
   const [error, setError] = useState("");
+  const [aiError, setAiError] = useState(""); // Kept apart from `error`: everything but the AI still works.
+  const [tourOpen, setTourOpen] = useState(false);
 
   const queryInputRef = useRef(null);
 
   const { callGeminiJson, callGeminiInsightsJson } = useGemini();
 
+  const insightsRequest = useRef(null); // The AbortController of the insights request in flight.
+
   const resetQueryAndCharts = useCallback(() => {
+    insightsRequest.current?.abort();
+    insightsRequest.current = null;
+    setInsightsLoading(false);
     setInsights(null);
     setExploreChart(null);
   }, []);
@@ -95,6 +102,7 @@ export function DataDocProvider({ children }) {
     schemaDesc,
     callGeminiJson,
     setError,
+    setAiError,
   });
 
   /** Clears everything that belonged to the previous file. */
@@ -103,6 +111,7 @@ export function DataDocProvider({ children }) {
     resetQueryAndCharts();
     clearSecondTable();
     setError("");
+    setAiError("");
   }, [resetQuerySession, resetQueryAndCharts, clearSecondTable]);
 
   const openDataset = useCallback(
@@ -128,64 +137,57 @@ export function DataDocProvider({ children }) {
     onError: setError,
   });
 
-  /** Opens the built-in orders with the customers table beside them. The caller navigates. */
-  const loadSample = useCallback(() => {
-    openDataset(buildDataset(getSampleOrdersCsv(), SAMPLE_FILE_NAME), { isSample: true });
+  const restoreSampleCustomers = useCallback(() => {
     replaceSecondTable(
       buildDataset(getSampleCustomersCsv(), SAMPLE_CUSTOMERS_FILE_NAME, tableNameFromFile(SAMPLE_CUSTOMERS_FILE_NAME))
     );
-  }, [openDataset, replaceSecondTable]);
+  }, [replaceSecondTable]);
+
+  /** Opens the built-in orders with the customers table beside them. The caller navigates. */
+  const loadSample = useCallback(() => {
+    openDataset(buildDataset(getSampleOrdersCsv(), SAMPLE_FILE_NAME), { isSample: true });
+    restoreSampleCustomers();
+    setTourOpen(true);
+  }, [openDataset, restoreSampleCustomers]);
 
   const generateInsights = useCallback(async () => {
-    if (!csvData?.length) return;
+    if (!csvData?.length || insightsRequest.current) return;
 
-    const controller = new AbortController();
-    const pipelineTimeout = setTimeout(() => controller.abort(), 60_000);
+    const request = new AbortController();
+    insightsRequest.current = request;
+    const { signal } = request;
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     setInsightsLoading(true);
+    setAiError("");
     try {
-      setError("");
-
-      const sampleRows = csvData.slice(0, 20).map((r) => {
-        const obj = {};
-        columns.forEach((c) => {
-          obj[c] = r[c];
-        });
-        return obj;
-      });
-
+      const sampleRows = csvData.slice(0, 20);
       const columnsUsedInQueries = getColumnsUsedInQueries(queryHistory);
       const rankedIssues = rankIssues(qualityReport?.issues || [], { columnsUsedInQueries }).slice(0, 6);
-
       const prompt = qualityReport
-        ? buildDebuggingInsightsPrompt({
-            schemaDesc,
-            sampleRows,
-            qualityReport,
-            rankedIssues,
-          })
+        ? buildDebuggingInsightsPrompt({ schemaDesc, sampleRows, qualityReport, rankedIssues })
         : buildInsightsPrompt(schemaDesc, sampleRows);
 
-      const baseInsights = await callGeminiInsightsJson(prompt, 0.5, controller.signal);
+      const baseInsights = await callGeminiInsightsJson(prompt, 0.5, signal);
 
-      await new Promise((r) => setTimeout(r, 1500));
-
+      // One more request for each of the top issues, spaced out for the free limit.
       const perIssue = [];
       for (const issue of rankedIssues.slice(0, 3)) {
+        await pause(1500);
+        if (signal.aborted) return;
         try {
-          await new Promise((r) => setTimeout(r, 1000));
-          const p = buildIssueInsightPrompt(issue, schema);
-          const parsedDetail = await callGeminiInsightsJson(p, 0.4, controller.signal);
+          const detail = await callGeminiInsightsJson(buildIssueInsightPrompt(issue, { columns, columnTypes }), 0.4, signal);
           perIssue.push({
             issue,
-            explanation: parsedDetail.explanation || "",
-            impact: parsedDetail.impact || "",
-            recommendation: parsedDetail.recommendation || "",
+            explanation: detail.explanation || "",
+            impact: detail.impact || "",
+            recommendation: detail.recommendation || "",
           });
         } catch {
-          perIssue.push({ issue, explanation: "", impact: "", recommendation: "" });
+          break; // The main report is still worth showing, and the next request would likely fail too.
         }
       }
+      if (signal.aborted) return;
 
       setInsights({
         ...baseInsights,
@@ -194,16 +196,15 @@ export function DataDocProvider({ children }) {
         issue_insights: perIssue,
       });
     } catch (err) {
-      console.error("Insights error:", err);
-      setError("Failed to generate insights. Please try again.");
-      setInsights({
-        text: "Failed to generate insights. Please try again.",
-      });
+      if (!signal.aborted) setAiError(err instanceof AiError ? err.message : `The AI's answer didn't work. ${err.message}`);
     } finally {
-      clearTimeout(pipelineTimeout);
-      setInsightsLoading(false);
+      // After a new file, the flags belong to that file's request.
+      if (insightsRequest.current === request) {
+        insightsRequest.current = null;
+        setInsightsLoading(false);
+      }
     }
-  }, [csvData, columns, schemaDesc, qualityReport, callGeminiInsightsJson, queryHistory, schema]);
+  }, [csvData, columns, columnTypes, schemaDesc, qualityReport, callGeminiInsightsJson, queryHistory]);
 
   const clearCsvAndGoUpload = useCallback(() => {
     setContext(NO_DATA);
@@ -239,6 +240,9 @@ export function DataDocProvider({ children }) {
 
     isSample,
     loadSample,
+    restoreSampleCustomers,
+    tourOpen,
+    setTourOpen,
     secondTable,
     addSecondTable,
     clearSecondTable,
@@ -246,6 +250,7 @@ export function DataDocProvider({ children }) {
 
     error,
     setError,
+    aiError,
 
     fileInputRef,
     queryInputRef,

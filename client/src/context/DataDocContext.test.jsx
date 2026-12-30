@@ -93,3 +93,75 @@ it("drops an AI answer that arrives after a new file", async () => {
   await act(async () => answer({ sql: "SELECT v FROM data", chart_type: "table" }));
   expect(ctx).toMatchObject({ queryLoading: false, error: "", queryHistory: [] });
 });
+
+const html = { ok: true, status: 200, json: async () => JSON.parse("<!DOCTYPE html>") };
+it.each([
+  ["the proxy can't be reached", () => Promise.reject(new TypeError("Failed to fetch")), /can't be reached/],
+  ["the site answers with its HTML page", async () => html, /isn't set up on this site/],
+  ["the route is missing", async () => ({ ...html, ok: false, status: 404 }), /isn't set up on this site/],
+  ["the key is missing", async () => ({ ok: false, status: 503, json: async () => ({ error: "Server is not configured with GEMINI_API_KEY." }) }), /isn't set up on this site/],
+  ["the quota is used up", async () => ({ ...html, ok: false, status: 429 }), /limit/],
+  ["the AI answers with prose", async () => ({ ok: true, status: 200, json: async () => ({ text: "Sorry, no." }) }), /couldn't be read/],
+])("explains it when %s, and SQL still works", async (_, reply, message) => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.stubGlobal("fetch", vi.fn(reply));
+  await upload(file("a.csv", "id,v\n1,2\n"));
+  await act(async () => ctx.setNlQuery("How many rows?"));
+  await act(async () => ctx.submitQuery());
+  expect(ctx).toMatchObject({ queryLoading: false, error: "", nlQuery: "How many rows?" });
+  expect(ctx.aiError).toMatch(message);
+
+  await act(async () => ctx.generateInsights());
+  expect(ctx).toMatchObject({ insightsLoading: false, insights: null });
+  expect(ctx.aiError).toMatch(message);
+
+  await act(async () => ctx.runSql("SELECT v FROM data"));
+  expect(ctx.aiError).toBe("");
+  expect(ctx.queryHistory).toHaveLength(1);
+});
+
+it("stops an insights request when a new file loads, and never shows the old file's answer", async () => {
+  vi.useFakeTimers();
+  try {
+    let answer;
+    let signal;
+    vi.stubGlobal("fetch", vi.fn((_, options) => {
+      signal = options.signal;
+      return new Promise((resolve) => (answer = (summary) => resolve({ ok: true, json: async () => ({ text: JSON.stringify({ summary }) }) })));
+    }));
+    await upload(file("old.csv", "id,v\n1,2\n"));
+    await act(async () => void ctx.generateInsights());
+    const answerOld = answer;
+    const oldSignal = signal;
+    expect(ctx.insightsLoading).toBe(true);
+
+    await upload(file("new.csv", "id,w\n1,2\n"));
+    expect(oldSignal.aborted).toBe(true);
+    expect(ctx).toMatchObject({ insightsLoading: false, insights: null });
+
+    // The new file's request starts while the old one is still open; the old answer comes last.
+    await act(async () => void ctx.generateInsights());
+    await act(async () => answer("about new"));
+    await act(async () => answerOld("about old"));
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(ctx).toMatchObject({ insightsLoading: false, aiError: "", insights: { summary: "about new" } });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("asks for insights once, even if two pages ask", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+  await upload(file("a.csv", "id,v\n1,2\n"));
+  await act(async () => { ctx.generateInsights(); ctx.generateInsights(); });
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("puts the sample customers back without losing the history", async () => {
+  await act(async () => ctx.loadSample());
+  await act(async () => ctx.runSql("SELECT * FROM data"));
+  await act(async () => ctx.clearSecondTable());
+  await act(async () => ctx.restoreSampleCustomers());
+  expect(ctx.secondTable.name).toBe("customers");
+  expect(ctx.queryHistory).toHaveLength(1);
+});

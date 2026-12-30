@@ -1,6 +1,10 @@
 import { useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
+import { ROUTES } from "../../constants.js";
 import { exportReport } from "../../lib/reportExport.js";
+import { AiNotice } from "../common/AiNotice.jsx";
+import { LoadingDots } from "../common/LoadingDots.jsx";
 import { DataQualityCard } from "./DataQualityCard.jsx";
 import { FindingsCard } from "./FindingsCard.jsx";
 import { SuggestedQueries } from "./SuggestedQueries.jsx";
@@ -11,10 +15,16 @@ function stripHtml(str) {
     : "";
 }
 
+/** The AI returns the steps as lines, sometimes numbered or dashed. */
+const toSteps = (text) =>
+  stripHtml(text)
+    .split(/\n|(?=\d+\.\s)/)
+    .map((s) => s.trim().replace(/^\d+\.\s*/, "").replace(/^-+\s*/, ""))
+    .filter(Boolean);
+
 export function InsightsPage() {
   const {
     csvData,
-    fileName,
     columns,
     columnTypes,
     insights,
@@ -23,141 +33,78 @@ export function InsightsPage() {
     insightsBootKey,
     qualityReport,
     queryHistory,
+    aiError,
   } = useDataDoc();
-  const autoRunMarker = useRef(null);
+  const askedFor = useRef(null);
 
-  const hasStructuredInsights = !!(
-    insights &&
-    !insights.text &&
-    (insights.summary ||
-      insights.key_stats?.length ||
-      insights.findings?.length ||
-      insights.data_quality ||
-      insights.issue_insights?.length)
-  );
-
-  const topIssueInsight = insights?.issue_insights?.[0] || null;
-  const issueTitle = (() => {
-    const issue = topIssueInsight?.issue;
-    if (!issue) return "";
-    const base = issue.label || issue.title || issue.type || issue.name || "Data quality issue detected";
-    const col = issue.column || issue.col || issue.field;
-    return col ? `${base} (${col})` : base;
-  })();
-  const recommendationBullets = (() => {
-    const rec = stripHtml(topIssueInsight?.recommendation);
-    if (!rec) return [];
-    return rec
-      .split(/\n|(?=\d+\.\s)/)
-      .map((s) => s.trim().replace(/^[\d]+\.\s*/, "").replace(/^-+\s*/, ""))
-      .filter(Boolean);
-  })();
-  const affectedPercentage = topIssueInsight?.issue?.affectedPercentage ?? null;
-
+  // Asks once per file when the page opens. After a failure it waits for "Try again".
   useEffect(() => {
-    autoRunMarker.current = null;
-  }, [insightsBootKey]);
-
-  useEffect(() => {
-    return () => {
-      autoRunMarker.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!csvData || insights || insightsLoading) return;
-    const marker = `${fileName}:${insightsBootKey}`;
-    if (autoRunMarker.current === marker) return;
-    autoRunMarker.current = marker;
+    if (!csvData || insights || insightsLoading || askedFor.current === insightsBootKey) return;
+    askedFor.current = insightsBootKey;
     generateInsights();
-  }, [csvData, fileName, insightsBootKey, insights, insightsLoading, generateInsights]);
+  }, [csvData, insightsBootKey, insights, insightsLoading, generateInsights]);
 
-  if (insightsLoading) {
-    return <div style={{ padding: 20 }}>Loading insights...</div>;
-  }
-
-  if (!insights) {
-    return <div style={{ padding: 20 }}>No insights available</div>;
-  }
-
-  if (!hasStructuredInsights) {
-    return (
-      <div style={{ padding: 20 }}>
-        <h3>⚠️ Insights (Fallback Mode)</h3>
-        <pre>{insights?.text}</pre>
-      </div>
-    );
-  }
-
-  const handleExport = () => {
-    exportReport({
-      columns,
-      columnTypes,
-      qualityReport,
-      queryHistory,
-      insights,
-    });
-  };
+  const topIssue = insights?.issue_insights?.[0];
+  const steps = toSteps(topIssue?.recommendation);
 
   return (
     <div className="dd-page-animate">
-      <div className="dd-page-header">
-        <h2 className="dd-page-title">AI Insights</h2>
-        <p className="dd-page-desc">Automated analysis powered by Gemini</p>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" onClick={generateInsights} className="dd-link-btn hover-lift">
-            ↻ Regenerate
-          </button>
-          <button type="button" onClick={handleExport} className="dd-btn-primary hover-lift">
-            Export Report
+      <div className="dd-page-header dd-page-header--split">
+        <div>
+          <h2 className="dd-page-title">Insights</h2>
+          <p className="dd-page-desc">Quality results, plus a written summary from AI</p>
+        </div>
+        <div className="dd-page-actions">
+          {insights && (
+            <button type="button" onClick={generateInsights} disabled={insightsLoading} className="dd-btn-quiet">
+              Ask AI again
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => exportReport({ columns, columnTypes, qualityReport, queryHistory, insights })}
+            className="dd-btn-primary"
+          >
+            Export report
           </button>
         </div>
       </div>
 
-      {(issueTitle || recommendationBullets.length > 0) && (
-        <div className="dd-card dd-card--accent-border" style={{ marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>Here’s what you should do</h3>
-
-          {issueTitle && (
-            <div style={{ marginTop: 12 }}>
-              <div style={{ fontWeight: 700 }}>⚠️ Issue:</div>
-              <div style={{ marginTop: 4 }}>{issueTitle}</div>
-            </div>
-          )}
-
-          {recommendationBullets.length > 0 && (
-            <div style={{ marginTop: 12 }}>
-              <div style={{ fontWeight: 700 }}>💡 Recommendation:</div>
-              <ul style={{ marginTop: 6, marginBottom: 0, paddingLeft: 18 }}>
-                {recommendationBullets.map((b, idx) => (
-                  <li key={idx}>{b}</li>
-                ))}
-              </ul>
-              <p
-                style={{
-                  marginTop: 10,
-                  marginBottom: 0,
-                  color: "var(--color-text-muted)",
-                  fontSize: "var(--text-xs)",
-                }}
-              >
-                📊 Impact:{" "}
-                {affectedPercentage !== null
-                  ? `${affectedPercentage}% of rows affected`
-                  : "Impact data unavailable"}
-              </p>
-            </div>
-          )}
+      {insightsLoading && (
+        <div className="dd-card dd-insights-loading" role="status">
+          <LoadingDots />
+          <p className="dd-loading-text">AI is reading the column list, first rows and quality results...</p>
         </div>
       )}
 
-      {typeof insights.summary === "string" && insights.summary.trim() ? (
+      {!insightsLoading && (
+        <AiNotice message={aiError}>
+          The quality results below don&apos;t need AI, and neither does <Link to={ROUTES.QUERY}>SQL on the Query page</Link>.{" "}
+          <button type="button" className="dd-link-btn" onClick={generateInsights}>
+            Try AI again
+          </button>
+        </AiNotice>
+      )}
+
+      {topIssue && steps.length > 0 && (
+        <div className="dd-card dd-card--accent-border">
+          <h3 className="dd-card-title">Start here</h3>
+          <p className="dd-insights-summary">{topIssue.issue.description}</p>
+          <ul className="dd-insights-steps">
+            {steps.map((step, i) => (
+              <li key={i}>{step}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {typeof insights?.summary === "string" && insights.summary.trim() && (
         <div className="dd-card dd-card--accent-border">
           <p className="dd-insights-summary">{insights.summary}</p>
         </div>
-      ) : null}
+      )}
 
-      {insights.key_stats?.length > 0 && (
+      {insights?.key_stats?.length > 0 && (
         <div className="dd-key-stats-grid">
           {insights.key_stats.map((s, i) => (
             <div key={i} className="dd-stat-card">
@@ -169,9 +116,9 @@ export function InsightsPage() {
         </div>
       )}
 
-      <DataQualityCard dataQuality={insights.data_quality} />
-      <FindingsCard findings={insights.findings} />
-      <SuggestedQueries queries={insights.suggested_queries} />
+      <DataQualityCard qualityReport={qualityReport} />
+      <FindingsCard findings={insights?.findings} />
+      <SuggestedQueries queries={insights?.suggested_queries} />
     </div>
   );
 }
