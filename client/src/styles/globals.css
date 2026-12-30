@@ -976,6 +976,7 @@ kbd {
 }
 
 .dd-main .dd-sql-code {
+  font-variant-ligatures: none; /* So ">=" stays readable as typed. */
   font-size: 13px;
   color: var(--accent);
 }

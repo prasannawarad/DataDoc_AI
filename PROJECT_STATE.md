@@ -1,6 +1,6 @@
 # DataDoc AI — Current Project State (Layout, Architecture, Tech Stack)
 
-This document describes the **current** state of the DataDoc AI codebase. The engine and context features marked *(no UI yet)* are built and tested, but no page uses them.
+This document describes the **current** state of the DataDoc AI codebase.
 
 ---
 
@@ -40,6 +40,9 @@ DataDoc_AI/
 │       │   ├── issueRanking.js    # rankIssues() + column usage extraction
 │       │   ├── issueInsights.js   # buildIssueInsightPrompt() only (no network)
 │       │   ├── gemini.js          # prompt templates only (no network)
+│       │   ├── insightsAnswer.js  # Keeps only the parts of the AI's report the page can show
+│       │   ├── csvFile.js         # Error text for files that aren't CSV
+│       │   ├── plotly.js          # Loads the chart library on first use
 │       │   └── reportExport.js    # report generator + download utility
 │       ├── styles/
 │       │   ├── globals.css        # Dark theme + CSS variables (plus token aliases for quality UI)
@@ -52,13 +55,16 @@ DataDoc_AI/
 │           ├── upload/UploadPage.jsx
 │           ├── explore/
 │           │   ├── ExplorePage.jsx
-│           │   ├── SchemaCard.jsx
+│           │   ├── ColumnProfileCards.jsx
+│           │   ├── SecondTablePanel.jsx
 │           │   ├── StatsGrid.jsx
 │           │   ├── PreviewChart.jsx
 │           │   └── DataQualityHub.jsx
 │           ├── query/
 │           │   ├── QueryPage.jsx
+│           │   ├── TourPanel.jsx
 │           │   ├── QueryInput.jsx
+│           │   ├── RefinementChips.jsx
 │           │   ├── QueryHistory.jsx
 │           │   ├── ResultsTable.jsx
 │           │   └── ChartRenderer.jsx
@@ -68,6 +74,8 @@ DataDoc_AI/
 │           │   ├── FindingsCard.jsx
 │           │   └── SuggestedQueries.jsx
 │           └── common/
+│               ├── AiNotice.jsx
+│               ├── DataTable.jsx
 │               ├── ErrorBanner.jsx
 │               └── LoadingDots.jsx
 ├── server/                        # Express proxy for Gemini
@@ -113,7 +121,7 @@ DataDoc_AI/
 - **Gemini network entrypoint**: `client/src/hooks/useGemini.js`
   - proxy-only: `POST /api/query` and `POST /api/insights`
   - uses optional `VITE_API_BASE_URL` to target API origin; otherwise uses relative `/api/*`
-- **Direct SQL**: `runSql(sql, { question })` runs without the AI. SQL typed in the question box (including "Fix this") takes this path too
+- **Direct SQL**: `runSql(sql, { question })` runs without the AI. SQL typed in the question box takes this path too
 - **SQL execution**: `client/src/lib/sqlEngine.js`, see [SQL engine](#sql-engine)
 - **History**: `useQueryEngine` stores every run in `queryHistory` and manages `activeQueryIdx`
 
@@ -128,10 +136,15 @@ DataDoc_AI/
 - Text in a number column is skipped by `SUM` and `AVG`
 - The grammar is described to the AI in `buildNlToSqlPrompt` (`lib/gemini.js`). Change both together
 
-### Sample data, column profile, chips and joins *(no UI yet)*
+### Sample data, column profile, chips and joins
 
 - `loadSample()` opens 204 orders with planted problems of every issue type, plus 40 customers. `TOUR_QUESTIONS` carry their own SQL, so they work without an AI key
-- `columnProfile`, `refinements`, `joinSuggestions` and `addSecondTable(file)` are in the context. All are rules, not AI
+- `TourPanel` shows the tour on the Query page. A step counts as done when its SQL is in the history, so there is no separate progress state
+- Explore shows `columnProfile` and the second table with `joinSuggestions`. The Query page shows `refinements` as chips. All are rules, not AI
+
+### When the AI fails
+
+`useGemini` turns every failure (no proxy, an HTML page instead of JSON, 429, timeout, unreadable answer) into an `AiError` with a message for the user. The context keeps it in `aiError`, apart from `error`, and `AiNotice` shows it on the Query and Insights pages. Opening a new file aborts a running insights request and drops its answer.
 
 ### Data debugging (quality-first) Insights flow
 
@@ -152,7 +165,7 @@ Insights generation now incorporates system quality output:
 - `client/src/components/explore/DataQualityHub.jsx`
   - **does not compute quality**
   - displays the `qualityReport` produced by the system
-  - “Fix this →” navigates to `/query` and pre-fills SQL via `location.state.prefillSQL`
+  - "Show rows" runs `issue.viewSql` and "Show fix" runs `issue.sql`, then the page opens `/query` with the result. Both only read data
 
 ### Report export utility (pure utility)
 
@@ -200,7 +213,8 @@ Insights generation now incorporates system quality output:
 - **A new file resets** history, insights and the second table
 - **Only `useGemini` talks to Gemini**:
   - there is exactly one network entrypoint, always via Express proxy
-- UI components are **view + navigation only**:
+- `PreviewChart` calls `executeQuery` itself, since its averages don't belong in the history
+- Other UI components are **view + navigation only**:
   - no quality recomputation
   - no schema inference duplication
 
@@ -212,7 +226,7 @@ Insights generation now incorporates system quality output:
 
 - **React 18** + **Vite 5**
 - **React Router v6**
-- **Plotly.js** (`plotly.js-dist-min`) for charts
+- **Plotly.js** (`plotly.js-basic-dist-min`: bar, scatter/line and pie only) for charts, loaded when the first chart is drawn
 - Custom CSS (dark theme) in `globals.css` (no Tailwind)
 
 ### Backend (proxy)
@@ -233,7 +247,7 @@ Insights generation now incorporates system quality output:
 
 ## Tests
 
-`npm test` at the repo root (or in `client/`) runs Vitest. Tests sit next to the files in `client/src/lib`, plus `context/DataDocContext.test.jsx` for the hooks. Components, the Express server and the Netlify function have no tests, and there is no CI.
+`npm test` at the repo root (or in `client/`) runs Vitest. Tests sit next to the files in `client/src/lib`, plus `context/DataDocContext.test.jsx` for the hooks and `App.test.jsx` for the main flows through the pages (Testing Library, with the AI and Plotly faked). The Express server and the Netlify function have no tests. `.github/workflows/ci.yml` runs the tests and the build, with no secrets.
 
 ---
 
