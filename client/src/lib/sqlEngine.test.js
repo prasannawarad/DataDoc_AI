@@ -165,3 +165,24 @@ describe("toSql", () => {
     expect(["region", "Unit Price", "order", 'a"b', "2024"].map(quoteIdent)).toEqual(["region", '"Unit Price"', '"order"', '"a""b"', '"2024"']);
   });
 });
+
+describe("numbers and patterns", () => {
+  const one = (expr, row = { a: "0.1", b: "0.2", t: "x" }) => executeQuery([row], Object.keys(row), `SELECT ${expr} AS v FROM data`).rows[0].v;
+  it("rounds halves away from zero", () => {
+    expect([one("ROUND(-2.5)"), one("ROUND(2.5)"), one("ROUND(1.005, 2)"), one("ROUND(-1.005, 2)")]).toEqual([-3, 3, 1.01, -1.01]);
+  });
+  it("keeps large whole numbers exact, and hides binary noise", () => {
+    expect(one("a + 1", { a: "123456789012345" })).toBe(123456789012346);
+    expect(one("a + b")).toBe(0.3);
+    expect(executeQuery([{ a: "0.1", b: "0.2" }], ["a", "b"], "SELECT a FROM data WHERE a + b = 0.3").rows).toHaveLength(1);
+    const tenths = Array.from({ length: 1000 }, () => ({ a: "0.1" }));
+    expect(executeQuery(tenths, ["a"], "SELECT SUM(a) AS s, AVG(a) AS m FROM data").rows).toEqual([{ s: 100, m: 0.1 }]);
+  });
+  it("matches LIKE patterns in linear time", () => {
+    const like = (t, pattern) => executeQuery([{ t }], ["t"], `SELECT t FROM data WHERE t LIKE '${pattern}'`).rows.length === 1;
+    expect([like("Desk Lamp", "%lamp"), like("a.b", "a_b"), like("a\nb", "a%b"), like("😀x", "_x"), like("abcabc", "%abc"), like("ab", "a_b"), like("50%", "50%"), like("", "%")]).toEqual([true, true, true, true, true, false, true, false]);
+    const started = performance.now();
+    expect(like("a".repeat(5000), `${"%a".repeat(30)}%b`)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});

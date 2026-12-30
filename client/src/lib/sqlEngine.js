@@ -8,7 +8,7 @@
  *   neither true nor false, so the row is left out.
  * - Anything the engine can't do throws a clear error. It never guesses.
  */
-import { compareForSort, comparable, equalityKey, isMissing, rowKey, toDate, toNumber } from "./values.js";
+import { compareForSort, comparable, equalityKey, hasLeadingZero, isMissing, rowKey, tidy, toDate, toNumber } from "./values.js";
 import { exprToSql, mapExpr, parseSql, someExpr } from "./sqlParser.js";
 
 const MAX_JOINED_ROWS = 1_000_000;
@@ -62,7 +62,7 @@ export function executeQuery(rows, columns, query, { tables = {} } = {}) {
   if (keepGroup) source = source.filter((g) => keepGroup(g) === true);
 
   let result = source.map((r) => ({
-    values: select.map((get) => get(r)),
+    values: select.map((get) => settle(get(r))),
     sortKeys: order.map((o) => comparable(o.get(r))),
   }));
   if (q.distinct) {
@@ -216,7 +216,7 @@ function makeGroups(rows, keys) {
   if (!keys.length) return [{ keys: [], rows }]; // The whole table is one group, even when it's empty.
   const groups = new Map();
   for (const row of rows) {
-    const values = keys.map((get) => get(row));
+    const values = keys.map((get) => settle(get(row)));
     const id = rowKey(values);
     if (!groups.has(id)) groups.set(id, { keys: values, rows: [] });
     groups.get(id).rows.push(row);
@@ -290,11 +290,11 @@ function compile(node, groupKeys = null) {
     }
     case "like": {
       const [get, pattern] = [sub(node.l), sub(node.r)];
-      const constant = node.r.t === "str" ? likeRegex(node.r.v) : null;
+      const constant = node.r.t === "str" ? likeMatcher(node.r.v) : null;
       return (row) => {
         const v = get(row);
         const p = pattern(row);
-        return v === null || p === null ? null : (constant ?? likeRegex(p)).test(String(v));
+        return v === null || p === null ? null : (constant ?? likeMatcher(p))(v);
       };
     }
     default: throw new Error(`Unsupported expression: ${node.t}.`);
@@ -316,10 +316,17 @@ function compileComparison({ op, l, r }, sub) {
   return (row) => compare(op, left(row), right(row));
 }
 
+/** Full precision is kept while calculating; rounding noise goes only when a value is compared, grouped or shown. */
+const settle = (v) => (typeof v === "number" ? tidy(v) : v);
+
 function compare(op, left, right) {
   let a = comparable(left);
   let b = comparable(right);
   if (!a || !b) return null;
+  // "007" and "7" are different codes, though 007 = 7 holds for a real number.
+  if ((op === "=" || op === "!=") && (hasLeadingZero(left) || hasLeadingZero(right)) && typeof left === typeof right) {
+    return (equalityKey(left) === equalityKey(right)) === (op === "=");
+  }
   if (op === "=" || op === "!=") return (a.kind === b.kind && a.value === b.value) === (op === "=");
   if (a.kind !== b.kind) {
     if (a.kind === 0 || b.kind === 0) return null; // "N/A" is neither above nor below 100.
@@ -335,28 +342,59 @@ function compare(op, left, right) {
   }
 }
 
-/** % is any text and _ is one character; everything else is literal. */
-function likeRegex(pattern) {
-  const source = String(pattern)
-    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    .replace(/%+/g, ".*")
-    .replace(/_/g, ".");
-  return new RegExp(`^${source}$`, "isu");
+/**
+ * % is any text and _ is one character; everything else is literal. Ignores case.
+ * On a mismatch it goes back only to the latest %, so it can't blow up the way a regex can.
+ */
+function likeMatcher(pattern) {
+  const p = Array.from(String(pattern).toLowerCase());
+  return (value) => {
+    const text = Array.from(String(value).toLowerCase());
+    let t = 0;
+    let i = 0;
+    let percent = -1; // Where the latest % is, and how much text it has taken so far.
+    let taken = 0;
+    while (t < text.length) {
+      if (p[i] === "%") {
+        percent = i++;
+        taken = t;
+      } else if (i < p.length && (p[i] === "_" || p[i] === text[t])) {
+        i++;
+        t++;
+      } else if (percent >= 0) {
+        i = percent + 1;
+        t = ++taken;
+      } else return false;
+    }
+    while (p[i] === "%") i++;
+    return i === p.length;
+  };
 }
 
-/** Hides binary rounding noise such as 0.1 + 0.2 = 0.30000000000000004. */
-const tidy = (n) => (Number.isFinite(n) ? Number(n.toPrecision(14)) : null);
+const finite = (n) => (Number.isFinite(n) ? n : null);
 
 function arithmetic(op, left, right) {
   const a = toNumber(left);
   const b = toNumber(right);
   if (a === null || b === null) return null;
   switch (op) {
-    case "+": return tidy(a + b);
-    case "-": return tidy(a - b);
-    case "*": return tidy(a * b);
-    default: return b === 0 ? null : tidy(a / b);
+    case "+": return finite(a + b);
+    case "-": return finite(a - b);
+    case "*": return finite(a * b);
+    default: return b === 0 ? null : finite(a / b);
   }
+}
+
+/** Neumaier's sum: carries the lost low digits along, so adding 0.1 a thousand times gives 100. */
+function sum(numbers) {
+  let total = 0;
+  let lost = 0;
+  for (const n of numbers) {
+    const next = total + n;
+    lost += Math.abs(total) >= Math.abs(n) ? total - next + n : n - next + total;
+    total = next;
+  }
+  return total + lost;
 }
 
 function aggregate({ fn, distinct }, all) {
@@ -366,9 +404,8 @@ function aggregate({ fn, distinct }, all) {
 
   // Text in a number column (such as "N/A") is skipped.
   const numbers = values.map(toNumber).filter((n) => n !== null);
-  const sum = () => numbers.reduce((a, b) => a + b, 0);
-  if (fn === "SUM") return numbers.length ? tidy(sum()) : null;
-  if (fn === "AVG") return numbers.length ? tidy(sum() / numbers.length) : null;
+  if (fn === "SUM") return numbers.length ? finite(sum(numbers)) : null;
+  if (fn === "AVG") return numbers.length ? finite(sum(numbers) / numbers.length) : null;
 
   // MIN and MAX also work on dates and text, unless the values are mostly numbers.
   const candidates = numbers.length * 2 >= values.length ? numbers : values;
@@ -409,7 +446,7 @@ function compileFunction({ name, args }, sub) {
       const digits = second ? toNumber(second(row)) : 0;
       if (n === null || digits === null) return null;
       const scale = 10 ** digits;
-      return tidy(Math.round(tidy(n * scale)) / scale);
+      return finite((Math.sign(n) * Math.round(tidy(Math.abs(n) * scale))) / scale); // Halves go away from zero.
     };
     case "TYPEOF": return (row) => {
       const v = first(row);

@@ -12,16 +12,51 @@ export function isMissing(v) {
 }
 
 const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
+// "1,100", "$1,200.50", "-$4", "$-4", "($1,000)". Indian grouping (1,00,000) too.
+const MONEY = /^(\()?([+-])?\s?([$€£₹])?\s?([+-])?(\d{1,3}(?:,\d{2,3})*,\d{3}|\d+)(\.\d+)?(\))?$/;
 
 /** A number, or null. Very long digit strings (card numbers, long IDs) stay text: JS would round them. */
 export function toNumber(v) {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
   if (typeof v !== "string") return null;
   const s = v.trim();
-  if (!NUMBER.test(s)) return null;
-  const n = Number(s);
-  if (!Number.isFinite(n) || (/^[+-]?\d+$/.test(s) && !Number.isSafeInteger(n))) return null;
-  return n;
+  if (NUMBER.test(s)) return readNumber(s, /^[+-]?\d+$/.test(s));
+  const m = /[,$€£₹]/.test(s) && MONEY.exec(s);
+  if (!m) return null;
+  const [, open, sign, currency, innerSign, whole, decimals = "", close] = m;
+  if (Boolean(open) !== Boolean(close) || (open && !currency) || (sign && innerSign)) return null;
+  const isNegative = open || sign === "-" || innerSign === "-";
+  return readNumber((isNegative ? "-" : "") + whole.replace(/,/g, "") + decimals, !decimals);
+}
+
+function readNumber(text, isWhole) {
+  const n = Number(text);
+  return Number.isFinite(n) && (!isWhole || Number.isSafeInteger(n)) ? n : null;
+}
+
+/** The currency sign in a cell, or null. */
+export const currencyOf = (v) => /[$€£₹]/.exec(v)?.[0] ?? null;
+
+/** Codes such as "007" and ZIP "02139". They sort as numbers but aren't equal to "7" or "2139". */
+export const hasLeadingZero = (v) => typeof v === "string" && /^\s*0\d+\s*$/.test(v);
+
+/** Hides binary rounding noise such as 0.1 + 0.2 = 0.30000000000000004. Whole numbers stay exact. */
+export const tidy = (n) => (Number.isInteger(n) ? n : Number(n.toPrecision(15)));
+
+const ID_WORDS = new Set("id ids key code sku uuid guid zip postcode phone tel isbn ean upc ssn iban".split(" "));
+
+export const nameWords = (name) => name.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/** True for names like "ID", "customerId", "Postal Code", "ZIP". */
+export const isIdName = (name) => ID_WORDS.has(nameWords(name).at(-1)) || /^(zip|postal)/i.test(name);
+export const isYearName = (name) => nameWords(name).at(-1) === "year";
+
+/** A number for the screen. IDs and years get no thousands separators, and tiny values aren't cut to 0. */
+export function formatNumber(n, column = "") {
+  const size = Math.abs(n);
+  if (n !== 0 && (size < 1e-6 || size >= 1e15)) return String(tidy(n));
+  const digits = size >= 1 ? { maximumFractionDigits: 4 } : { maximumSignificantDigits: 6 };
+  return n.toLocaleString("en-US", { ...digits, useGrouping: !isIdName(column) && !isYearName(column) });
 }
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -77,6 +112,32 @@ function zoneOffset(zone) {
   return (zone[0] === "-" ? -minutes : minutes) * 60_000;
 }
 
+const SPLIT_DATE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?=$|[T ,])/;
+
+/**
+ * Whether a column writes 31/12/2024 or 12/31/2024. One cell can't tell, so this looks at them all.
+ * Returns null unless most cells look like that; otherwise { order: "day" | "month", isGuess }.
+ */
+export function findDateOrder(values) {
+  const parts = values.map((v) => SPLIT_DATE.exec(String(v).trim())).filter(Boolean);
+  if (!parts.length || parts.length <= values.length * 0.7) return null;
+  const dayFirst = parts.some((m) => Number(m[1]) > 12);
+  const monthFirst = parts.some((m) => Number(m[3]) > 12);
+  if (dayFirst !== monthFirst) return { order: dayFirst ? "day" : "month", isGuess: false };
+  // Dots are a European habit; otherwise assume the US order.
+  return { order: parts[0][2] === "." ? "day" : "month", isGuess: true };
+}
+
+/** Rewrites a day-first, dotted or dashed date as 2024-12-31, keeping any time. Null if it isn't one. */
+export function toIsoDate(v, order) {
+  const s = String(v).trim();
+  const m = SPLIT_DATE.exec(s);
+  if (!m) return null;
+  const [day, month] = order === "day" ? [m[1], m[3]] : [m[3], m[1]];
+  const ms = utc(m[4], month, day);
+  return ms === null ? null : new Date(ms).toISOString().slice(0, 10) + s.slice(m[0].length);
+}
+
 /**
  * What a value is compared by: { kind: 0 number | 1 date | 2 text, value }, or null if missing.
  * Text ignores case, as the engine always has.
@@ -84,7 +145,7 @@ function zoneOffset(zone) {
 export function comparable(v) {
   if (isMissing(v)) return null;
   const n = toNumber(v);
-  if (n !== null) return { kind: 0, value: n };
+  if (n !== null) return { kind: 0, value: typeof v === "number" ? tidy(n) : n };
   const d = toDate(v);
   if (d !== null) return { kind: 1, value: d };
   return { kind: 2, value: String(v).toLowerCase() };
@@ -93,7 +154,7 @@ export function comparable(v) {
 /** Two values are equal (SQL "=" and JOIN) when these match. Null for a missing value. */
 export function equalityKey(v) {
   const c = comparable(v);
-  return c && `${c.kind}:${c.value}`;
+  return c && `${c.kind}:${c.value}${hasLeadingZero(v) ? ` ${v.trim()}` : ""}`;
 }
 
 const collator = new Intl.Collator("en");

@@ -2,7 +2,7 @@
  * Suggests which columns link two tables, scored on how alike the names are and how many
  * left-table rows find a match. Values are compared exactly as the SQL engine's "=" does.
  */
-import { equalityKey } from "./values.js";
+import { equalityKey, nameWords as words } from "./values.js";
 import { quoteIdent } from "./sqlParser.js";
 
 const MIN_SCORE = 0.45;
@@ -82,7 +82,6 @@ function fanOutWarning(l, r, left, right, joinedRows) {
   return `${where}, so one ${left.name} row can appear several times (${joinedRows.toLocaleString("en-US")} rows after the join). Totals may be too high.`;
 }
 
-const words = (name) => name.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const GENERIC = new Set(["id", "key", "code", "no", "number", "name"]);
 
 function compareNames(leftColumn, rightColumn, leftTable, rightTable) {
