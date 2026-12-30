@@ -1,5 +1,5 @@
 import { useDataDoc } from "../../context/DataDocContext.jsx";
-import { showValue } from "../../lib/values.js";
+import { formatNumber, showValue } from "../../lib/values.js";
 
 const ROLE_LABELS = {
   primary_key: "Primary key",
@@ -13,7 +13,7 @@ const ROLE_LABELS = {
 };
 
 function TopValues({ profile, rowCount }) {
-  // For a column of IDs the "top" values all appear once or twice, which says nothing.
+  // For a column of unique IDs the "top" values all appear once or twice, which says nothing.
   if (profile.topValues[0]?.count < 3) return <p className="dd-profile-line">e.g. {profile.topValues[0].value}</p>;
   return (
     <ul className="dd-profile-top">
@@ -32,20 +32,20 @@ export function ColumnProfileCards() {
 
   return (
     <section className="dd-card">
-      <h3 className="dd-card-title">
+      <h2 className="dd-card-title">
         Columns <span className="dd-card-title-inline">what each one looks like, and why</span>
-      </h3>
+      </h2>
       <div className="dd-profile-grid">
         {columnProfile.map((p) => (
           <article key={p.column} className="dd-profile">
             <div className="dd-profile-head">
-              <h4 className="dd-profile-name" title={p.column}>{p.column}</h4>
+              <h3 className="dd-profile-name" title={p.column}>{p.column}</h3>
               <span className={`dd-role dd-role--${p.role}`}>{ROLE_LABELS[p.role]}</span>
             </div>
             <p className="dd-profile-reason">{p.reason}</p>
             {typeof p.min === "number" && (
               <p className="dd-profile-line">
-                {p.min.toLocaleString()} to {p.max.toLocaleString()}
+                {formatNumber(p.min)} to {formatNumber(p.max)}
               </p>
             )}
             {p.topValues.length > 0 && <TopValues profile={p} rowCount={csvData.length} />}

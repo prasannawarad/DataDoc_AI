@@ -10,8 +10,12 @@ const FIX_NOTES = {
   type_mismatch: "Your data without the rows that hold text here. The file itself isn't changed.",
   outlier: "Your data without the outliers. Check them first: an unusual value can be right. The file itself isn't changed.",
   inconsistent_categories: "Row counts once case and spaces are ignored. The file itself isn't changed.",
-  high_cardinality: "The most repeated values. There is nothing to fix if this column is an ID.",
+  high_cardinality: "The most repeated values. There may be nothing to fix.",
 };
+
+// These queries list values with a count, not rows.
+const VIEW_LABELS = { type_mismatch: "Show values", inconsistent_categories: "Show values", high_cardinality: "Show counts" };
+const VIEW_NOTES = { short_rows: "Rows where the last column is blank. That includes the short rows, and any row where it was simply left empty." };
 
 function ScoreRing({ score }) {
   const radius = 28;
@@ -39,7 +43,6 @@ function ScoreRing({ score }) {
 }
 
 function IssueCard({ issue, onRunQuery }) {
-  const isIdLike = issue.issue === "high_cardinality";
   return (
     <li className={`dd-issue dd-sev--${issue.severity}`}>
       <span className="dd-sev-badge">{LABELS[issue.severity]}</span>
@@ -51,17 +54,19 @@ function IssueCard({ issue, onRunQuery }) {
         <button
           type="button"
           className="dd-btn-quiet"
-          onClick={() => onRunQuery(issue.viewSql, { question: `Problem: ${issue.description}` })}
+          onClick={() => onRunQuery(issue.viewSql, { question: `Problem: ${issue.description}`, explanation: VIEW_NOTES[issue.issue] })}
         >
-          {isIdLike ? "Show counts" : "Show rows"}
+          {VIEW_LABELS[issue.issue] ?? "Show rows"}
         </button>
-        <button
-          type="button"
-          className="dd-btn-quiet dd-btn-quiet--accent"
-          onClick={() => onRunQuery(issue.sql, { question: `Fix: ${issue.description}`, explanation: FIX_NOTES[issue.issue] })}
-        >
-          {isIdLike ? "Show top values" : "Show fix"}
-        </button>
+        {issue.sql !== issue.viewSql && (
+          <button
+            type="button"
+            className="dd-btn-quiet dd-btn-quiet--accent"
+            onClick={() => onRunQuery(issue.sql, { question: `Fix: ${issue.description}`, explanation: FIX_NOTES[issue.issue] })}
+          >
+            {issue.issue === "high_cardinality" ? "Show top values" : "Show fix"}
+          </button>
+        )}
       </div>
     </li>
   );
@@ -81,8 +86,8 @@ export default function DataQualityHub({ qualityReport, onRunQuery }) {
   if (!issues.length) {
     return (
       <section className="dd-card">
-        <h3 className="dd-card-title">Data quality</h3>
-        <p>No problems found. The checks cover blanks, duplicates, outliers, text in number columns and mixed spellings.</p>
+        <h2 className="dd-card-title">Data quality</h2>
+        <p>No problems found. The checks cover blanks, duplicates, outliers, text in number columns, mixed spellings and rows that don't fit the header.</p>
       </section>
     );
   }
@@ -91,7 +96,7 @@ export default function DataQualityHub({ qualityReport, onRunQuery }) {
 
   return (
     <section className="dd-card dd-hub">
-      <h3>
+      <h2>
         <button type="button" className="dd-hub-head" aria-expanded={expanded} onClick={() => setExpanded((e) => !e)}>
           <ScoreRing score={score} />
           <span className="dd-hub-titles">
@@ -102,11 +107,11 @@ export default function DataQualityHub({ qualityReport, onRunQuery }) {
           </span>
           <span aria-hidden="true">{expanded ? "▲" : "▼"}</span>
         </button>
-      </h3>
+      </h2>
 
       {expanded && (
         <div className="dd-hub-body">
-          <p className="dd-hub-note">Both buttons run a query and open its result. Your data is never changed.</p>
+          <p className="dd-hub-note">The buttons run a query and open its result. Your data is never changed.</p>
           <div className="dd-chips" role="group" aria-label="Filter by severity">
             {["all", ...SEVERITIES.filter((s) => summary[s])].map((key) => (
               <button

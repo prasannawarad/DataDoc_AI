@@ -1,5 +1,5 @@
 import { useDataDoc } from "../../context/DataDocContext.jsx";
-import { toNumber } from "../../lib/values.js";
+import { formatNumber, toNumber } from "../../lib/values.js";
 
 /** Averages of the first four real number columns (not IDs). Blank and text cells are skipped. */
 export function StatsGrid() {
@@ -17,9 +17,9 @@ export function StatsGrid() {
         return (
           <div key={column} className="dd-stat-card">
             <div className="dd-stat-label">{column}</div>
-            <div className="dd-stat-value">{average.toLocaleString(undefined, { maximumFractionDigits: 1 })}</div>
+            <div className="dd-stat-value">{formatNumber(average)}</div>
             <div className="dd-stat-meta">
-              average · {min.toLocaleString()} to {max.toLocaleString()}
+              average · {formatNumber(min)} to {formatNumber(max)}
             </div>
           </div>
         );

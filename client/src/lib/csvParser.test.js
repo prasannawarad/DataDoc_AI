@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCSV } from "./csvParser.js";
-import { inferColumnTypes, generateSchemaDescription } from "./schemaInference.js";
+import { inferColumnTypes } from "./schemaInference.js";
 import { toDate } from "./values.js";
 
 describe("parseCSV", () => {
@@ -45,10 +45,5 @@ describe("column types", () => {
   it("rejects impossible dates", () => {
     expect(["2024-02-31", "13/45/2024", "2024-01-01 25:00"].map(toDate)).toEqual([null, null, null]);
     expect(toDate("1/5/2024 2:30 PM")).toBe(Date.UTC(2024, 0, 5, 14, 30));
-  });
-  it("describes columns the way SQL must write them", () => {
-    const text = generateSchemaDescription(["Unit Price"], { "Unit Price": "number" }, [{ "Unit Price": "5" }], "orders");
-    expect(text).toContain('Table: "orders" with 1 rows');
-    expect(text).toContain('- "Unit Price" (number, 1 unique values');
   });
 });

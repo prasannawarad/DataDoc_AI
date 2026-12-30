@@ -1,23 +1,34 @@
-import { useRef, useCallback } from "react";
+import { useRef, useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { buildDataset } from "../lib/dataset.js";
-import { csvFileError } from "../lib/csvFile.js";
+import { openCsv } from "../lib/openCsv.js";
 import { ROUTES } from "../constants.js";
 
 /** Upload or drop of the main CSV. onDataset receives everything buildDataset() works out. */
 export function useCsvParser({ onDataset, onError }) {
   const fileInputRef = useRef(null);
   const navigate = useNavigate();
+  const [readingFile, setReadingFile] = useState(null); // { name, size } while a file is being read.
+  const latestRead = useRef(0); // Only the newest file counts, however long an older one takes.
+
+  const cancelRead = useCallback(() => {
+    latestRead.current++;
+    setReadingFile(null);
+  }, []);
 
   const readFile = useCallback(
     async (file) => {
-      const wrongType = csvFileError(file);
-      if (wrongType) return onError(wrongType);
+      const read = ++latestRead.current;
+      setReadingFile({ name: file.name, size: file.size });
+      onError("");
       try {
-        onDataset(buildDataset(await file.text(), file.name));
+        const dataset = await openCsv(file);
+        if (read !== latestRead.current) return;
+        onDataset(dataset);
         navigate(ROUTES.EXPLORE);
       } catch (err) {
-        onError("Failed to parse CSV: " + err.message);
+        if (read === latestRead.current) onError(err.message);
+      } finally {
+        if (read === latestRead.current) setReadingFile(null);
       }
     },
     [navigate, onDataset, onError]
@@ -41,5 +52,5 @@ export function useCsvParser({ onDataset, onError }) {
     [readFile]
   );
 
-  return { fileInputRef, handleFileUpload, handleDrop };
+  return { fileInputRef, handleFileUpload, handleDrop, readingFile, cancelRead };
 }

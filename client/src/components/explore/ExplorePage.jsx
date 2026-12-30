@@ -4,6 +4,7 @@ import { ROUTES } from "../../constants.js";
 import { DataTable } from "../common/DataTable.jsx";
 import { ColumnProfileCards } from "./ColumnProfileCards.jsx";
 import DataQualityHub from "./DataQualityHub.jsx";
+import { FileNotes } from "./FileNotes.jsx";
 import { PreviewChart } from "./PreviewChart.jsx";
 import { SecondTablePanel } from "./SecondTablePanel.jsx";
 import { StatsGrid } from "./StatsGrid.jsx";
@@ -11,7 +12,7 @@ import { StatsGrid } from "./StatsGrid.jsx";
 const PREVIEW_ROWS = 100;
 
 export function ExplorePage() {
-  const { csvData, columns, qualityReport, clearCsvAndGoUpload, runSql } = useDataDoc();
+  const { csvData, columns, qualityReport, notes, clearCsvAndGoUpload, runSql } = useDataDoc();
   const navigate = useNavigate();
 
   /** Runs the query and opens its result. If it fails, the error banner shows on this page. */
@@ -23,7 +24,7 @@ export function ExplorePage() {
     <div className="dd-page-animate">
       <div className="dd-page-header dd-page-header--split">
         <div>
-          <h2 className="dd-page-title">Explore</h2>
+          <h1 className="dd-page-title">Explore</h1>
           <p className="dd-page-desc">
             {columns.length} columns · {csvData.length.toLocaleString()} rows
           </p>
@@ -40,6 +41,7 @@ export function ExplorePage() {
         </button>
       </div>
 
+      <FileNotes notes={notes} />
       <DataQualityHub qualityReport={qualityReport} onRunQuery={runAndShow} />
       <ColumnProfileCards />
       <SecondTablePanel onRunQuery={runAndShow} />
@@ -47,12 +49,12 @@ export function ExplorePage() {
       <PreviewChart />
 
       <section className="dd-card">
-        <h3 className="dd-card-title">
+        <h2 className="dd-card-title">
           Rows{" "}
           <span className="dd-card-title-inline">
             {csvData.length > PREVIEW_ROWS ? `first ${PREVIEW_ROWS} of ${csvData.length.toLocaleString()}` : csvData.length}
           </span>
-        </h3>
+        </h2>
         <DataTable columns={columns} rows={csvData.slice(0, PREVIEW_ROWS)} label="Rows from your file" />
       </section>
     </div>

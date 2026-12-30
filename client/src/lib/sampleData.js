@@ -1,7 +1,7 @@
 /**
  * Built-in retail example: about 200 orders and a customers table to join, made by a fixed
- * recipe so every visitor sees the same data. The problems planted below cover every issue
- * type in dataQuality.js. TOUR_QUESTIONS come with SQL, so the tour needs no AI key.
+ * recipe so every visitor sees the same data. The problems planted below cover most of
+ * the issue types in dataQuality.js. TOUR_QUESTIONS come with SQL, so the tour needs no AI key.
  */
 
 const PRODUCTS = [
@@ -75,7 +75,6 @@ function makeOrders() {
   each([30, 99, 180], (o) => (o.customer_id = "C-999"));
   // Exact duplicate rows
   for (const i of [185, 120, 64, 9]) orders.splice(i + 1, 0, { ...orders[i] });
-  // High cardinality needs no planting: order_id is almost unique.
   return orders;
 }
 

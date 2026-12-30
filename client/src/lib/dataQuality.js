@@ -1,7 +1,7 @@
 /**
  * dataQuality.js — DataDoc AI Data Quality Engine
  * Detects: missing values, duplicates, type mismatches,
- * numeric outliers (z-score), high-cardinality, inconsistent categories.
+ * numeric outliers (z-score), high-cardinality, inconsistent categories, and rows that don't fit the header.
  *
  * Each issue carries two queries that run in sqlEngine.js:
  *   viewQuery shows the problem; fixQuery returns the data without it (or, where no
@@ -10,10 +10,30 @@
  * Usage: import { runQualityChecks } from '../lib/dataQuality';
  *        const report = runQualityChecks(data, columns, columnTypes);
  */
-import { isMissing, rowKey, toNumber } from "./values.js";
+import { isIdName, isMissing, isYearName, rowKey, toNumber } from "./values.js";
 import { quoteIdent } from "./sqlParser.js";
 
 const percent = (count, total) => parseFloat(((count / total) * 100).toFixed(1));
+
+/** Issues parseCSV() found in the file itself. There is no safe automatic fix: only the owner knows which cell moved. */
+export function detectRowShape({ longLines = [], shortLines = [], extraColumns = [] }, data, columns) {
+  const issue = (type, lines, severity, text, viewQuery, note) => {
+    if (!lines.length) return null;
+    const shown = lines.slice(0, 10).join(', ') + (lines.length > 10 ? ', ...' : '');
+    const [rows, have] = lines.length === 1 ? ['row', 'has'] : ['rows', 'have'];
+    const label = `${lines.length} ${rows} ${have} ${text} than the header (line${lines.length === 1 ? '' : 's'} ${shown})`;
+    return { type, rowCount: lines.length, pct: percent(lines.length, data.length), severity, label, viewQuery, note };
+  };
+  const last = columns.filter(c => !extraColumns.includes(c)).at(-1);
+  return [
+    issue('extra_cells', longLines, 'high', 'more cells',
+      `SELECT * FROM data WHERE ${extraColumns.map(c => `${quoteIdent(c)} IS NOT NULL`).join(' OR ')}`,
+      'Often a comma inside a value that should be in quotes. The extra cells are kept in new columns'),
+    issue('short_rows', shortLines, percent(shortLines.length, data.length) >= 5 ? 'medium' : 'low', 'fewer cells',
+      `SELECT * FROM data WHERE ${quoteIdent(last)} IS NULL`,
+      'The cells missing at the end are left blank')
+  ].filter(Boolean);
+}
 
 export function detectMissing(data, columns) {
   const total = data.length;
@@ -121,6 +141,9 @@ export function detectHighCardinality(data, stringColumns) {
       const unique = new Set(data.map(r => r[col]).filter(v => !isMissing(v))).size;
       const pct = percent(unique, data.length);
       if (pct < 80 || unique < 20) return null;
+      // An ID is meant to be different in every row, so that is no problem.
+      const isId = isIdName(col) || (unique === data.length && data.every(r => !/\s/.test(r[col].trim())));
+      if (isId) return null;
       const name = quoteIdent(col);
       return {
         type: 'high_cardinality',
@@ -131,7 +154,7 @@ export function detectHighCardinality(data, stringColumns) {
         label: `High cardinality in "${col}" — ${unique} unique values (${pct}%)`,
         viewQuery: `SELECT COUNT(*) AS total_rows, COUNT(DISTINCT ${name}) AS unique_values FROM data`,
         fixQuery: `SELECT ${name}, COUNT(*) AS row_count FROM data GROUP BY ${name} ORDER BY COUNT(*) DESC LIMIT 20`,
-        note: 'May be a free-text or ID column — verify before using in GROUP BY'
+        note: 'Grouping by it gives almost one group per row'
       };
     })
     .filter(Boolean);
@@ -171,8 +194,9 @@ export function detectInconsistentCategories(data, stringColumns) {
  * @param {Array<Object>} data       - parsed CSV rows
  * @param {Array<string>} columns    - column names
  * @param {Object}        columnTypes - { col: 'number'|'string'|'date' }
+ * @param {Object}        shape      - longLines, shortLines and extraColumns from parseCSV()
  */
-export function runQualityChecks(data, columns, columnTypes) {
+export function runQualityChecks(data, columns, columnTypes, shape = {}) {
   if (!data?.length) {
     return {
       issues: [],
@@ -182,11 +206,13 @@ export function runQualityChecks(data, columns, columnTypes) {
   }
 
   const totalRows = data.length;
-  const numeric = columns.filter(c => columnTypes[c] === 'number');
+  const numeric = columns.filter(c => columnTypes[c] === 'number' && !isIdName(c) && !isYearName(c));
   const strings = columns.filter(c => columnTypes[c] === 'string');
 
   const all = [
-    ...detectMissing(data, columns),
+    ...detectRowShape(shape, data, columns),
+    // Extra columns are blank for every normal row, which is no second problem.
+    ...detectMissing(data, columns.filter(c => !shape.extraColumns?.includes(c))),
     detectDuplicates(data, columns),
     ...detectTypeIssues(data, columnTypes),
     ...detectOutliers(data, numeric),
@@ -202,6 +228,7 @@ export function runQualityChecks(data, columns, columnTypes) {
 
   const getAffectedRows = (issue) => {
     if (!issue || typeof issue !== "object") return 0;
+    if (Number.isFinite(issue.rowCount)) return issue.rowCount;
     if (Number.isFinite(issue.missingCount)) return issue.missingCount;
     if (Number.isFinite(issue.duplicateCount)) return issue.duplicateCount;
     if (Number.isFinite(issue.badValueCount)) return issue.badValueCount;

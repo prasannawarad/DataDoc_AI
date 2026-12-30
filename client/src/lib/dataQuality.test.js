@@ -6,10 +6,10 @@ import {
 } from "./dataQuality.js";
 
 // Awkward names on purpose: a space, a keyword, a quote, and names the generated SQL might use as aliases.
-const columns = ["row id", "order", 'unit "net" price', "count", "Sales Region"];
-const types = { "row id": "string", order: "number", 'unit "net" price': "number", count: "number", "Sales Region": "string" };
+const columns = ["row label", "order", 'unit "net" price', "count", "Sales Region"];
+const types = { "row label": "string", order: "number", 'unit "net" price': "number", count: "number", "Sales Region": "string" };
 const rows = Array.from({ length: 40 }, (_, i) => ({
-  "row id": `R-${i}`,
+  "row label": `R-${i}`,
   order: i % 9 === 0 ? "" : String(i),
   'unit "net" price': i === 7 ? "0.9" : String(0.001 + (i % 5) / 10000),
   count: i % 10 === 3 ? (i === 3 ? "N/A" : "two") : i === 4 ? "null" : "5",
@@ -60,9 +60,9 @@ describe("fixQuery and viewQuery do what the label says", () => {
     expect(executeQuery(data, ["v"], issue.fixQuery).rows).toHaveLength(32);
   });
   it("high cardinality", () => {
-    const [issue] = detectHighCardinality(rows, ["row id"]);
+    const [issue] = detectHighCardinality(rows, ["row label"]);
     expect(run(issue.viewQuery)).toEqual([{ total_rows: 43, unique_values: issue.uniqueCount }]);
-    expect(run(issue.fixQuery)[0]).toEqual({ "row id": "R-0", row_count: 3 });
+    expect(run(issue.fixQuery)[0]).toEqual({ "row label": "R-0", row_count: 3 });
   });
   it("inconsistent categories", () => {
     const [issue] = detectInconsistentCategories(rows, ["Sales Region"]);

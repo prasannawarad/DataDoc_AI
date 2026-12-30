@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
+import { FileNotes } from "./FileNotes.jsx";
 
 function JoinSuggestion({ join, rowCount, tableName, onRun }) {
   return (
@@ -26,7 +27,7 @@ function JoinSuggestion({ join, rowCount, tableName, onRun }) {
 
 /** Add a second CSV and pick from the suggested ways to join it. */
 export function SecondTablePanel({ onRunQuery }) {
-  const { csvData, secondTable, addSecondTable, clearSecondTable, joinSuggestions } = useDataDoc();
+  const { csvData, secondTable, readingSecond, addSecondTable, clearSecondTable, joinSuggestions } = useDataDoc();
   const inputRef = useRef(null);
 
   const runJoin = (join) =>
@@ -39,9 +40,11 @@ export function SecondTablePanel({ onRunQuery }) {
     <section className="dd-card">
       <div className="dd-panel-head">
         <div>
-          <h3 className="dd-card-title">Second table</h3>
+          <h2 className="dd-card-title">Second table</h2>
           <p>
-            {secondTable ? (
+            {readingSecond ? (
+              <span role="status">Reading the file...</span>
+            ) : secondTable ? (
               <>
                 <strong className="dd-strong">{secondTable.fileName}</strong> · {secondTable.rows.length.toLocaleString()} rows ·
                 called <code>{secondTable.name}</code> in SQL
@@ -64,7 +67,7 @@ export function SecondTablePanel({ onRunQuery }) {
         <input
           ref={inputRef}
           type="file"
-          accept=".csv"
+          accept=".csv,.tsv,.txt"
           aria-label="Second CSV file"
           hidden
           onChange={(e) => {
@@ -77,6 +80,7 @@ export function SecondTablePanel({ onRunQuery }) {
       {secondTable && (
         <>
           <p className="dd-join-columns">Columns: {secondTable.columns.join(", ")}</p>
+          <FileNotes notes={secondTable.notes} />
           {joinSuggestions.length ? (
             <ul className="dd-joins" aria-label="Suggested joins">
               {joinSuggestions.map((join) => (

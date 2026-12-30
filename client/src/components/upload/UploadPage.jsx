@@ -2,6 +2,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { ROUTES } from "../../constants.js";
+import { LoadingDots } from "../common/LoadingDots.jsx";
+
+const BIG_FILE = 25_000_000;
 
 const FEATURES = [
   { icon: "◈", title: "Quality checks", desc: "Finds blanks, duplicates, outliers and mixed spellings" },
@@ -11,7 +14,7 @@ const FEATURES = [
 ];
 
 export function UploadPage() {
-  const { fileInputRef, handleFileUpload, handleDrop, loadSample } = useDataDoc();
+  const { fileInputRef, handleFileUpload, handleDrop, loadSample, readingFile } = useDataDoc();
   const navigate = useNavigate();
   const [dragging, setDragging] = useState(false);
 
@@ -48,12 +51,21 @@ export function UploadPage() {
       >
         <span className="dd-drop-icon" aria-hidden="true">◆</span>
         <span className="dd-drop-title">{dragging ? "Drop it here" : "Drop a CSV here"}</span>
-        <span className="dd-drop-hint">or click to choose a file</span>
+        <span className="dd-drop-hint">or click to choose a file. It is read in your browser.</span>
       </button>
+      {readingFile && (
+        <div className="dd-card dd-reading" role="status">
+          <LoadingDots />
+          <p className="dd-loading-text">
+            Reading {readingFile.name}...
+            {readingFile.size > BIG_FILE && ` At ${Math.round(readingFile.size / 1e6)} MB this can take a while and use a lot of memory.`}
+          </p>
+        </div>
+      )}
       <input
         ref={fileInputRef}
         type="file"
-        accept=".csv"
+        accept=".csv,.tsv,.txt"
         aria-label="CSV file"
         onChange={handleFileUpload}
         hidden

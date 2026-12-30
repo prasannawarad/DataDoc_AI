@@ -4,26 +4,25 @@
  * profileColumns() returns one entry per column:
  *   { column, type, role, reason, distinctCount, missingCount, missingPct, min, max, topValues }
  * role: primary_key | identifier | date | currency | measure | categorical | free_text | empty
- * min and max are set for numbers and dates; topValues ([{ value, count }], up to 5) for the rest.
+ * min and max are set for dates and for numbers that measure something; topValues ([{ value, count }], up
+ * to 5) for the rest.
  */
-import { comparable, compareForSort, isMissing, rowKey, toDate, toNumber } from "./values.js";
+import { comparable, compareForSort, currencyOf, hasLeadingZero, isIdName, isMissing, isYearName, rowKey, toDate, toNumber } from "./values.js";
 
-const ID_NAME = /(^|[_\s-])(id|key|code|sku|uuid|guid)$|[a-z](Id|ID|Key|Code)$/;
 const MONEY_NAME = /(^|[_\s-])(price|cost|amount|revenue|sales|salary|income|profit|fee|tax|budget|spend|payment|usd|eur|gbp|inr)([_\s-]|$)/i;
-const MONEY_VALUE = /^\(?-?\s*[$€£₹]\s?\d[\d,]*(\.\d+)?\)?$/;
 const MAX_CATEGORIES = 50;
 
-export function profileColumns(rows, columns, columnTypes) {
+export function profileColumns(rows, columns, columnTypes, dateOrders = {}) {
   // Exact copies of a row shouldn't stop its ID from counting as unique.
   const seen = new Set();
   const uniqueRows = rows.filter((row) => {
     const key = rowKey(columns.map((c) => row[c]));
     return !seen.has(key) && seen.add(key);
   });
-  return columns.map((column) => profileColumn(column, columnTypes[column], rows, uniqueRows));
+  return columns.map((column) => profileColumn(column, columnTypes[column], rows, uniqueRows, dateOrders[column]));
 }
 
-function profileColumn(column, type, rows, uniqueRows) {
+function profileColumn(column, type, rows, uniqueRows, dateOrder) {
   const values = rows.map((r) => r[column]).filter((v) => !isMissing(v));
   const counts = new Map();
   values.forEach((v) => counts.set(v, (counts.get(v) || 0) + 1));
@@ -39,10 +38,12 @@ function profileColumn(column, type, rows, uniqueRows) {
     topValues: [],
   };
   if (type === "number" || type === "date") Object.assign(stats, range(values, type));
-  else stats.topValues = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([value, count]) => ({ value, count }));
 
   const isUnique = missingCount === 0 && uniqueRows.length > 1 && counts.size === uniqueRows.length;
-  return { ...stats, ...findRole(stats, values, isUnique, rows.length) };
+  const role = findRole(stats, values, isUnique, rows.length, dateOrder);
+  if (type === "date" || (type === "number" && ["measure", "currency"].includes(role.role))) return { ...stats, ...role };
+  const topValues = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([value, count]) => ({ value, count }));
+  return { ...stats, min: null, max: null, topValues, ...role };
 }
 
 function range(values, type) {
@@ -59,16 +60,17 @@ function range(values, type) {
   return { min: show(min), max: show(max) };
 }
 
-function findRole({ column, type, distinctCount, min, max }, values, isUnique, rowCount) {
+function findRole({ column, type, distinctCount, min, max }, values, isUnique, rowCount, dateOrder) {
   const role = (name, reason) => ({ role: name, reason });
   const share = (test) => values.filter(test).length / values.length;
-  const hasIdName = ID_NAME.test(column);
+  const hasIdName = isIdName(column);
 
   if (!values.length) return role("empty", "Every value is missing.");
-  if (type === "date") return role("date", `Holds dates from ${min} to ${max}.`);
-
-  if (type === "string" && share((v) => MONEY_VALUE.test(v.trim())) > 0.7) {
-    return role("currency", "Amounts with a currency sign. They are stored as text, so SUM and AVG skip them.");
+  if (type === "date") {
+    const order = dateOrder?.isGuess
+      ? ` The file could be day first or month first; it is read as ${dateOrder.order} first.`
+      : dateOrder?.order === "day" ? " Written day first in the file." : "";
+    return role("date", `Holds dates from ${min} to ${max}.${order}`);
   }
 
   const isWholeNumbers = type === "number" && values.every((v) => Number.isSafeInteger(toNumber(v)));
@@ -78,9 +80,14 @@ function findRole({ column, type, distinctCount, min, max }, values, isUnique, r
     const copies = distinctCount < rowCount ? ", apart from exact duplicate rows" : "";
     return role("primary_key", `Every row has its own value${copies}, so it can identify a row.`);
   }
-  if (hasIdName) return role("identifier", "Named like an ID, but values repeat or are missing. It may link to another table.");
+  if (hasIdName) return role("identifier", "Named like a code, but values repeat or are missing. It may link to another table.");
+  if (values.some(hasLeadingZero)) return role("identifier", "Codes with zeros in front, so they are kept as text.");
 
   if (type === "number") {
+    if (isYearName(column) && isWholeNumbers) return role("categorical", "Years: useful for grouping, not for adding up.");
+    const currencies = [...new Set(values.map(currencyOf).filter(Boolean))];
+    if (currencies.length > 1) return role("currency", `Amounts in more than one currency (${currencies.join(", ")}). A total would mix them.`);
+    if (currencies.length) return role("currency", `Amounts with a ${currencies[0]} sign.`);
     return MONEY_NAME.test(column)
       ? role("currency", "Numbers in a column named like money.")
       : role("measure", "Numbers you can add up or average.");

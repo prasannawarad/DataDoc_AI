@@ -9,7 +9,7 @@ const MAX_BARS = 30;
 /** Average of a number column for each value of another column. */
 export function PreviewChart() {
   const { csvData, columns, columnProfile } = useDataDoc();
-  const numbers = columnProfile.filter((p) => p.type === "number" && p.role !== "identifier" && p.role !== "primary_key");
+  const numbers = columnProfile.filter((p) => p.type === "number" && (p.role === "measure" || p.role === "currency"));
   const [x, setX] = useState(() => (columnProfile.find((p) => p.role === "categorical") ?? columnProfile[0]).column);
   const [y, setY] = useState(() => (numbers.find((p) => p.role === "currency") ?? numbers[0])?.column);
 

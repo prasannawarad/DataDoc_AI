@@ -15,14 +15,14 @@ describe("sample data", () => {
   it("contains exactly the planted problems", () => {
     const found = orders.qualityReport.issues.map((i) => `${i.issue}:${i.column}`).sort();
     expect(found).toEqual([
-      "duplicates:*", "high_cardinality:order_id", "inconsistent_categories:region", "missing:channel", "missing:region",
+      "duplicates:*", "inconsistent_categories:region", "missing:channel", "missing:region",
       "outlier:Unit Price", "outlier:revenue", "type_mismatch:quantity",
     ]);
     expect(orders.qualityReport.issues.find((i) => i.issue === "duplicates").affectedRows).toBe(4);
     for (const i of orders.qualityReport.issues) expect([run(i.sql), run(i.viewSql)].every((r) => r.rows.length)).toBe(true);
   });
-  it("has a clean customers table, apart from its unique columns", () => {
-    expect(new Set(customers.qualityReport.issues.map((i) => i.issue))).toEqual(new Set(["high_cardinality"]));
+  it("has a clean customers table, apart from its unique names", () => {
+    expect(new Set(customers.qualityReport.issues.map((i) => `${i.issue}:${i.column}`))).toEqual(new Set(["high_cardinality:customer_name"]));
   });
 });
 

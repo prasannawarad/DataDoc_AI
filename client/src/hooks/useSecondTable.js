@@ -1,15 +1,17 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { buildDataset, tableNameFromFile } from "../lib/dataset.js";
-import { csvFileError } from "../lib/csvFile.js";
+import { tableNameFromFile } from "../lib/dataset.js";
+import { openCsv } from "../lib/openCsv.js";
 import { suggestJoinKeys } from "../lib/joinKeys.js";
 
 /** The optional second CSV, and which columns could join it to the main one. */
 export function useSecondTable({ csvData, columns, setError }) {
   const [secondTable, setSecondTable] = useState(null);
+  const [readingSecond, setReadingSecond] = useState(false);
   const latestRead = useRef(0); // A file still being read is ignored once something newer happens.
 
   const replaceSecondTable = useCallback((dataset) => {
     latestRead.current++;
+    setReadingSecond(false);
     setSecondTable(dataset);
   }, []);
   const clearSecondTable = useCallback(() => replaceSecondTable(null), [replaceSecondTable]);
@@ -18,22 +20,19 @@ export function useSecondTable({ csvData, columns, setError }) {
   const addSecondTable = useCallback(
     async (file) => {
       if (!file) return null;
-      const wrongType = csvFileError(file);
-      if (wrongType) {
-        setError(wrongType);
-        return null;
-      }
       const read = ++latestRead.current;
       setError("");
+      setReadingSecond(true);
       try {
-        const text = await file.text();
+        const dataset = await openCsv(file, tableNameFromFile(file.name));
         if (read !== latestRead.current) return null;
-        const dataset = buildDataset(text, file.name, tableNameFromFile(file.name));
         setSecondTable(dataset);
         return dataset;
       } catch (err) {
-        if (read === latestRead.current) setError("Failed to parse CSV: " + err.message);
+        if (read === latestRead.current) setError(err.message);
         return null;
+      } finally {
+        if (read === latestRead.current) setReadingSecond(false);
       }
     },
     [setError]
@@ -44,5 +43,5 @@ export function useSecondTable({ csvData, columns, setError }) {
     [csvData, columns, secondTable]
   );
 
-  return { secondTable, addSecondTable, clearSecondTable, replaceSecondTable, joinSuggestions };
+  return { secondTable, readingSecond, addSecondTable, clearSecondTable, replaceSecondTable, joinSuggestions };
 }
