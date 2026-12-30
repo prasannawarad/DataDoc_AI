@@ -109,3 +109,8 @@ export function compareForSort(a, b) {
 export function rowKey(values) {
   return JSON.stringify(values.map((v) => (isMissing(v) ? null : String(v))));
 }
+
+/** Text for the screen. Spaces at either end show as "␣", since "East" and "East " are different values. */
+export function showValue(v) {
+  return String(v).replace(/^\s+|\s+$/g, (spaces) => "␣".repeat(spaces.length));
+}
