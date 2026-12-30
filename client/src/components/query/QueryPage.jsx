@@ -10,7 +10,6 @@ import { LoadingDots } from "../common/LoadingDots.jsx";
 export function QueryPage() {
   const { queryHistory, activeQuery, queryLoading, setNlQuery } = useDataDoc();
   const location = useLocation();
-  console.log("PREFILL SQL:", location.state);
 
   useEffect(() => {
     if (location.state?.prefillSQL) {

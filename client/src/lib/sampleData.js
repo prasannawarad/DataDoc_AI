@@ -142,7 +142,7 @@ export const TOUR_QUESTIONS = [
   {
     id: "segments",
     question: "Which customer segments spend the most?",
-    explanation: "Joins orders to customers. Orders from customers missing in that table drop out, and duplicate orders still count twice.",
+    explanation: "Joins orders to customers. Orders from customers missing in that table drop out. Revenue still includes the four duplicate orders.",
     sql: "SELECT c.segment, COUNT(DISTINCT d.order_id) AS orders, SUM(d.revenue) AS revenue FROM data d INNER JOIN customers c ON d.customer_id = c.customer_id WHERE d.revenue < 1000 GROUP BY c.segment ORDER BY revenue DESC",
     chart_type: "bar",
     chart_config: { x_column: "segment", y_column: "revenue", title: "Revenue by customer segment" },

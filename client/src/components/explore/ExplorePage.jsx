@@ -18,7 +18,6 @@ export function ExplorePage() {
     qualityReport,
   } =
     useDataDoc();
-  console.log("QUALITY:", qualityReport);
   const navigate = useNavigate();
   const handleRunQuery = (sql) => {
     navigate(ROUTES.QUERY, { state: { prefillSQL: sql } });
