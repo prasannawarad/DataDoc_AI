@@ -26,7 +26,7 @@ DataDoc_AI/
 │       ├── lib/
 │       │   ├── csvParser.js       # CSV parsing (quoted fields)
 │       │   ├── schemaInference.js # inferColumnTypes + schemaDesc builder
-│       │   ├── sqlEngine.js       # Custom SQL engine (DO NOT MODIFY)
+│       │   ├── sqlEngine.js       # Custom SQL engine (runs the tree from sqlParser.js)
 │       │   ├── dataQuality.js     # runQualityChecks() + detectors (source of truth)
 │       │   ├── issueRanking.js    # rankIssues() + column usage extraction
 │       │   ├── issueInsights.js   # buildIssueInsightPrompt() only (no network)

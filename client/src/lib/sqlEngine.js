@@ -1,230 +1,429 @@
 /**
- * In-browser SQL engine — extracted verbatim from DataDocAI monolith.
- * Supports SELECT, WHERE, GROUP BY, ORDER BY, LIMIT, aggregates.
+ * In-browser SQL engine. sqlParser.js turns the text into a tree; this file checks names against
+ * the tables, turns each expression into a small function, and runs the clauses in SQL order:
+ * JOIN, WHERE, GROUP BY, HAVING, SELECT, DISTINCT, ORDER BY, LIMIT.
+ *
+ * Two rules worth knowing:
+ * - Empty cells and the text "null" are NULL. As in standard SQL, a comparison with NULL is
+ *   neither true nor false, so the row is left out.
+ * - Anything the engine can't do throws a clear error. It never guesses.
  */
+import { compareForSort, comparable, equalityKey, isMissing, rowKey, toDate, toNumber } from "./values.js";
+import { exprToSql, mapExpr, parseSql, someExpr } from "./sqlParser.js";
 
-export function executeQuery(rows, columns, query) {
-  // Simple in-browser query engine supporting SELECT, WHERE, GROUP BY, ORDER BY, LIMIT, aggregates
-  const q = query.trim().replace(/;$/, "");
-  const upperQ = q.toUpperCase();
+const MAX_JOINED_ROWS = 1_000_000;
 
-  if (!upperQ.startsWith("SELECT")) throw new Error("Only SELECT queries are supported.");
-
-  // Parse query parts
-  const fromIdx = upperQ.indexOf("FROM");
-  const whereIdx = upperQ.indexOf("WHERE");
-  const groupIdx = upperQ.indexOf("GROUP BY");
-  const orderIdx = upperQ.indexOf("ORDER BY");
-  const limitIdx = upperQ.indexOf("LIMIT");
-  const havingIdx = upperQ.indexOf("HAVING");
-
-  // Get SELECT columns
-  const selectPart = q.substring(6, fromIdx > 0 ? fromIdx : q.length).trim();
-
-  // Get WHERE clause
-  let filtered = [...rows];
-  if (whereIdx > 0) {
-    const whereEnd = [groupIdx, orderIdx, limitIdx, havingIdx].filter(i => i > whereIdx);
-    const endIdx = whereEnd.length > 0 ? Math.min(...whereEnd) : q.length;
-    const whereClause = q.substring(whereIdx + 5, endIdx).trim();
-    filtered = applyWhere(filtered, whereClause);
+/**
+ * @param {Array<Object>} rows     the main table, called "data" in SQL
+ * @param {Array<string>} columns  its column names
+ * @param {string} query           one SELECT statement
+ * @param {{ tables?: Object<string, {rows, columns}> }} [options] more tables, by name
+ * @returns {{ rows: Array<Object>, columns: Array<string> }}
+ */
+export function executeQuery(rows, columns, query, { tables = {} } = {}) {
+  const q = parseSql(query);
+  const available = { ...tables, data: { rows, columns } };
+  const scope = [q.from, q.join].filter(Boolean).map((ref) => openTable(ref, available));
+  if (scope.length === 2 && scope[0].name.toLowerCase() === scope[1].name.toLowerCase()) {
+    throw new Error(`Give each "${scope[0].name}" in the JOIN its own short name, such as a and b.`);
   }
 
-  // Parse GROUP BY
-  let groupCols = [];
-  if (groupIdx > 0) {
-    const groupEnd = [orderIdx, limitIdx, havingIdx].filter(i => i > groupIdx);
-    const endIdx = groupEnd.length > 0 ? Math.min(...groupEnd) : q.length;
-    groupCols = q.substring(groupIdx + 8, endIdx).trim().split(",").map(s => s.trim());
+  // Resolve names first, so a mistake is reported even when no rows match.
+  const items = q.items.flatMap((item) => expandItem(item, scope));
+  const output = nameOutput(items, scope);
+  const aliases = new Map(items.filter((i) => i.alias).map((i) => [i.alias.toLowerCase(), i.expr]));
+  const where = q.where && resolve(q.where, scope);
+  const groupBy = q.groupBy.map((expr) => pickPosition(expr, items, "GROUP BY") ?? resolveGroupKey(expr, scope, aliases));
+  const having = q.having && resolve(q.having, scope, aliases);
+  const orderBy = q.orderBy.map(({ expr, desc }) => ({
+    expr: pickPosition(expr, items, "ORDER BY") ?? resolve(expr, scope, aliases),
+    desc,
+  }));
+
+  const hasAggregate = (expr) => someExpr(expr, (n) => n.t === "agg");
+  if (groupBy.some(hasAggregate)) throw new Error("GROUP BY can't contain SUM, COUNT or other aggregates.");
+  const grouped = groupBy.length > 0 || having !== null || [...items, ...orderBy].some((i) => hasAggregate(i.expr));
+  if (q.distinct) {
+    const selected = new Set(items.map((i) => signature(i.expr)));
+    if (orderBy.some((o) => !selected.has(signature(o.expr)))) throw new Error("With SELECT DISTINCT, ORDER BY can only use selected columns.");
   }
 
-  // Parse aggregates and columns from SELECT
-  const selectCols = parseSelectColumns(selectPart);
+  const keep = where && compile(where);
+  const keys = groupBy.map((expr) => compile(expr));
+  const groupKeys = grouped ? groupBy.map(signature) : null;
+  const keepGroup = having && compile(having, groupKeys);
+  const select = items.map((i) => compile(i.expr, groupKeys));
+  const order = orderBy.map((o) => ({ get: compile(o.expr, groupKeys), desc: o.desc }));
 
-  let resultRows;
-  if (groupCols.length > 0 || selectCols.some(c => c.aggregate)) {
-    resultRows = applyGroupBy(filtered, groupCols, selectCols);
-  } else {
-    if (selectCols.length === 1 && selectCols[0].raw === "*") {
-      resultRows = filtered.map(r => ({ ...r }));
-    } else {
-      resultRows = filtered.map(r => {
-        const out = {};
-        selectCols.forEach(c => { out[c.alias] = r[c.column]; });
-        return out;
-      });
-    }
-  }
+  // From here on each source row is an array holding one row per table.
+  let source = scope.length === 2 ? innerJoin(scope, resolve(q.join.on, scope)) : scope[0].rows.map((r) => [r]);
+  if (keep) source = source.filter((r) => keep(r) === true);
+  if (grouped) source = makeGroups(source, keys);
+  if (keepGroup) source = source.filter((g) => keepGroup(g) === true);
 
-  // ORDER BY
-  if (orderIdx > 0) {
-    const orderEnd = limitIdx > orderIdx ? limitIdx : q.length;
-    const orderClause = q.substring(orderIdx + 8, orderEnd).trim();
-    const orderParts = orderClause.split(",").map(s => {
-      const parts = s.trim().split(/\s+/);
-      return { col: parts[0], desc: (parts[1] || "").toUpperCase() === "DESC" };
+  let result = source.map((r) => ({
+    values: select.map((get) => get(r)),
+    sortKeys: order.map((o) => comparable(o.get(r))),
+  }));
+  if (q.distinct) {
+    const seen = new Set();
+    result = result.filter(({ values }) => {
+      const key = rowKey(values);
+      return !seen.has(key) && seen.add(key);
     });
-    resultRows.sort((a, b) => {
-      for (const { col, desc } of orderParts) {
-        const av = a[col], bv = b[col];
-        const an = Number(av), bn = Number(bv);
-        let cmp = 0;
-        if (!isNaN(an) && !isNaN(bn)) cmp = an - bn;
-        else cmp = String(av || "").localeCompare(String(bv || ""));
-        if (cmp !== 0) return desc ? -cmp : cmp;
+  }
+  if (order.length) {
+    result.sort((a, b) => {
+      for (let i = 0; i < order.length; i++) {
+        const cmp = compareForSort(a.sortKeys[i], b.sortKeys[i]);
+        // Missing values stay last in both directions.
+        if (cmp) return order[i].desc && a.sortKeys[i] && b.sortKeys[i] ? -cmp : cmp;
       }
       return 0;
     });
   }
+  const start = q.offset ?? 0;
+  if (start || q.limit !== null) result = result.slice(start, q.limit === null ? undefined : start + q.limit);
 
-  // LIMIT
-  if (limitIdx > 0) {
-    const limitVal = parseInt(q.substring(limitIdx + 5).trim());
-    if (!isNaN(limitVal)) resultRows = resultRows.slice(0, limitVal);
-  }
-
-  const resultColumns = resultRows.length > 0 ? Object.keys(resultRows[0]) :
-    selectCols.map(c => c.alias);
-
-  return { rows: resultRows, columns: resultColumns };
+  return {
+    columns: output,
+    rows: result.map(({ values }) => Object.fromEntries(output.map((name, i) => [name, values[i]]))),
+  };
 }
 
-function parseSelectColumns(selectPart) {
-  const cols = [];
-  const parts = splitSelectParts(selectPart);
+// ---------------------------------------------------------------- names
 
-  parts.forEach(part => {
-    const p = part.trim();
-    const aggMatch = p.match(/^(COUNT|SUM|AVG|MIN|MAX)\s*\(\s*(\*|[\w.]+)\s*\)(?:\s+(?:AS\s+)?(\w+))?$/i);
-    if (aggMatch) {
-      const fn = aggMatch[1].toUpperCase();
-      const col = aggMatch[2];
-      const alias = aggMatch[3] || `${fn.toLowerCase()}_${col}`;
-      cols.push({ aggregate: fn, column: col, alias, raw: p });
-    } else {
-      const aliasMatch = p.match(/^([\w.]+)(?:\s+(?:AS\s+)?(\w+))?$/i);
-      if (aliasMatch) {
-        cols.push({ column: aliasMatch[1], alias: aliasMatch[2] || aliasMatch[1], raw: p });
-      } else {
-        cols.push({ column: p, alias: p, raw: p });
-      }
+function openTable(ref, available) {
+  const name = Object.keys(available).find((n) => n.toLowerCase() === ref.table.toLowerCase());
+  if (!name) throw new Error(`Unknown table "${ref.table}". Available: ${Object.keys(available).reverse().join(", ")}.`);
+  const table = available[name];
+  return { name: ref.alias ?? name, rows: table.rows, columns: table.columns };
+}
+
+/** Exact match first, then any case. Returns the real header, or undefined. */
+function findColumn(columns, name) {
+  if (columns.includes(name)) return name;
+  const matches = columns.filter((c) => c.toLowerCase() === name.toLowerCase());
+  if (matches.length > 1) throw new Error(`"${name}" could mean ${matches.map((m) => `"${m}"`).join(" or ")}. Match the upper and lower case exactly.`);
+  return matches[0];
+}
+
+function resolveColumn(node, scope) {
+  let candidates = scope.map((table, index) => ({ ...table, index }));
+  let name = node.name;
+  if (node.table) {
+    const named = candidates.filter((t) => t.name.toLowerCase() === node.table.toLowerCase());
+    if (named.length) candidates = named;
+    else name = `${node.table}.${node.name}`; // A header may itself contain a dot.
+  }
+  const found = candidates
+    .map((t) => ({ t: "col", index: t.index, name: findColumn(t.columns, name) }))
+    .filter((c) => c.name !== undefined);
+  if (found.length === 1) return found[0];
+  if (found.length > 1) throw new Error(`"${name}" is in both tables. Write ${scope.map((t) => `${t.name}.${name}`).join(" or ")}.`);
+  if (!node.table && !node.quoted && /^(true|false)$/i.test(name)) return { t: "str", v: name };
+  const hint = node.quoted ? " Text values go in single quotes." : ` Available: ${candidates.flatMap((t) => t.columns).join(", ")}.`;
+  throw new Error(`Unknown column "${name}".${hint}`);
+}
+
+/** Replaces column names with their table and real header, and (outside aggregates) SELECT aliases with what they stand for. */
+function resolve(expr, scope, aliases = new Map()) {
+  return mapExpr(expr, (node) => {
+    if (node.t === "agg") {
+      if (node.arg && someExpr(node.arg, (n) => n.t === "agg")) throw new Error("An aggregate can't contain another aggregate.");
+      return { ...node, arg: node.arg && resolve(node.arg, scope) };
     }
+    if (node.t !== "col") return null;
+    return (!node.table && aliases.get(node.name.toLowerCase())) || resolveColumn(node, scope);
   });
-  return cols;
 }
 
-function splitSelectParts(selectPart) {
-  const parts = [];
-  let depth = 0, current = "";
-  for (const ch of selectPart) {
-    if (ch === "(") depth++;
-    if (ch === ")") depth--;
-    if (ch === "," && depth === 0) {
-      parts.push(current);
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-  if (current.trim()) parts.push(current);
-  return parts;
+/** In GROUP BY a real column wins over an alias of the same name, as in PostgreSQL. */
+function resolveGroupKey(expr, scope, aliases) {
+  const isColumn = expr.t === "col" && scope.some((t) => findColumn(t.columns, expr.name));
+  return resolve(expr, scope, isColumn ? undefined : aliases);
 }
 
-function applyWhere(rows, clause) {
-  // Support basic conditions: =, !=, >, <, >=, <=, LIKE, AND, OR
-  return rows.filter(row => evaluateCondition(row, clause));
+/** GROUP BY 1 and ORDER BY 2 mean "the first / second selected column". */
+function pickPosition(expr, items, clause) {
+  if (expr.t !== "num") return undefined;
+  const item = items[expr.v - 1];
+  if (!item) throw new Error(`${clause} ${expr.v} doesn't match a selected column.`);
+  return item.expr;
 }
 
-function evaluateCondition(row, clause) {
-  const c = clause.trim();
-
-  // Handle OR
-  const orParts = splitLogical(c, " OR ");
-  if (orParts.length > 1) return orParts.some(p => evaluateCondition(row, p));
-
-  // Handle AND
-  const andParts = splitLogical(c, " AND ");
-  if (andParts.length > 1) return andParts.every(p => evaluateCondition(row, p));
-
-  // Basic comparison
-  const ops = [">=", "<=", "!=", "<>", "=", ">", "<"];
-  for (const op of ops) {
-    const idx = c.indexOf(op);
-    if (idx > 0) {
-      const left = c.substring(0, idx).trim();
-      const right = c.substring(idx + op.length).trim().replace(/^'|'$/g, "").replace(/^"|"$/g, "");
-      const val = row[left];
-      const numVal = Number(val), numRight = Number(right);
-      const useNum = !isNaN(numVal) && !isNaN(numRight);
-
-      switch (op) {
-        case "=": return useNum ? numVal === numRight : String(val).toLowerCase() === right.toLowerCase();
-        case "!=": case "<>": return useNum ? numVal !== numRight : String(val).toLowerCase() !== right.toLowerCase();
-        case ">": return useNum ? numVal > numRight : false;
-        case "<": return useNum ? numVal < numRight : false;
-        case ">=": return useNum ? numVal >= numRight : false;
-        case "<=": return useNum ? numVal <= numRight : false;
-      }
-    }
-  }
-
-  // LIKE
-  const likeMatch = c.match(/^(\w+)\s+LIKE\s+'(.+)'$/i);
-  if (likeMatch) {
-    const val = String(row[likeMatch[1]] || "").toLowerCase();
-    const pattern = likeMatch[2].toLowerCase().replace(/%/g, ".*");
-    return new RegExp(`^${pattern}$`).test(val);
-  }
-
-  return true;
+function expandItem(item, scope) {
+  if (!item.star) return [{ ...item, expr: resolve(item.expr, scope), source: item.expr }];
+  const tables = scope.map((t, index) => ({ ...t, index })).filter((t) => !item.table || t.name.toLowerCase() === item.table.toLowerCase());
+  if (!tables.length) throw new Error(`Unknown table "${item.table}".`);
+  return tables.flatMap((t) => t.columns.map((name) => ({ expr: { t: "col", index: t.index, name } })));
 }
 
-function splitLogical(clause, separator) {
-  const parts = [];
-  let depth = 0, current = "";
-  const sepUpper = separator.toUpperCase();
-  const upper = clause.toUpperCase();
-
-  for (let i = 0; i < clause.length; i++) {
-    if (clause[i] === "(") depth++;
-    if (clause[i] === ")") depth--;
-    if (depth === 0 && upper.substring(i, i + sepUpper.length) === sepUpper) {
-      parts.push(current);
-      current = "";
-      i += sepUpper.length - 1;
-    } else {
-      current += clause[i];
-    }
-  }
-  if (current.trim()) parts.push(current);
-  return parts.length > 1 ? parts : [clause];
-}
-
-function applyGroupBy(rows, groupCols, selectCols) {
-  const groups = {};
-  rows.forEach(row => {
-    const key = groupCols.map(c => row[c]).join("|||");
-    if (!groups[key]) groups[key] = { keyValues: groupCols.map(c => row[c]), rows: [] };
-    groups[key].rows.push(row);
+/** Column names for the result. A repeated name gets its table in front, or a number after it. */
+function nameOutput(items, scope) {
+  const used = new Set();
+  return items.map(({ expr, alias, source, text }) => {
+    let name = alias ?? defaultName(expr, source, text);
+    if (used.has(name) && !alias && expr.t === "col" && scope.length > 1) name = `${scope[expr.index].name}.${name}`;
+    const base = name;
+    for (let n = 2; used.has(name); n++) name = `${base}_${n}`;
+    used.add(name);
+    return name;
   });
+}
 
-  return Object.values(groups).map(group => {
-    const out = {};
-    groupCols.forEach((c, i) => { out[c] = group.keyValues[i]; });
-    selectCols.forEach(c => {
-      if (c.aggregate) {
-        const vals = group.rows.map(r => c.column === "*" ? 1 : Number(r[c.column])).filter(v => !isNaN(v));
-        switch (c.aggregate) {
-          case "COUNT": out[c.alias] = c.column === "*" ? group.rows.length : vals.length; break;
-          case "SUM": out[c.alias] = vals.reduce((a, b) => a + b, 0); break;
-          case "AVG": out[c.alias] = vals.length ? +(vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : 0; break;
-          case "MIN": out[c.alias] = vals.length ? Math.min(...vals) : 0; break;
-          case "MAX": out[c.alias] = vals.length ? Math.max(...vals) : 0; break;
-        }
-      } else if (!groupCols.includes(c.column)) {
-        out[c.alias] = group.rows[0]?.[c.column];
-      }
-    });
-    return out;
-  });
+function defaultName(expr, source, text) {
+  if (expr.t === "col") return expr.name;
+  if (expr.t !== "agg" || (expr.arg && expr.arg.t !== "col")) return text ?? exprToSql(source);
+  return `${expr.fn.toLowerCase()}_${expr.distinct ? "distinct_" : ""}${expr.arg ? expr.arg.name : "*"}`;
+}
+
+const signature = (expr) => JSON.stringify(expr);
+
+// ---------------------------------------------------------------- join and group
+
+function innerJoin(scope, on) {
+  const pairs = [];
+  (function collect(node) {
+    if (node.t === "and") return collect(node.l), collect(node.r);
+    const columnsOfEachTable = node.t === "cmp" && node.op === "=" && node.l.t === "col" && node.r.t === "col" && node.l.index !== node.r.index;
+    if (!columnsOfEachTable) throw new Error("JOIN ... ON must compare a column of one table with a column of the other, such as a.id = b.id.");
+    pairs.push(node.l.index === 0 ? [node.l.name, node.r.name] : [node.r.name, node.l.name]);
+  })(on);
+
+  // Hash join: index the right table by key, then look up each left row.
+  const joinKey = (row, side) => {
+    const parts = pairs.map((pair) => equalityKey(row[pair[side]]));
+    return parts.includes(null) ? null : JSON.stringify(parts);
+  };
+  const index = new Map();
+  for (const row of scope[1].rows) {
+    const key = joinKey(row, 1);
+    if (key === null) continue;
+    if (!index.has(key)) index.set(key, []);
+    index.get(key).push(row);
+  }
+  const joined = [];
+  for (const left of scope[0].rows) {
+    const key = joinKey(left, 0);
+    for (const right of (key !== null && index.get(key)) || []) joined.push([left, right]);
+    if (joined.length > MAX_JOINED_ROWS) throw new Error("This JOIN makes more than a million rows. The key probably repeats in both tables.");
+  }
+  return joined;
+}
+
+function makeGroups(rows, keys) {
+  if (!keys.length) return [{ keys: [], rows }]; // The whole table is one group, even when it's empty.
+  const groups = new Map();
+  for (const row of rows) {
+    const values = keys.map((get) => get(row));
+    const id = rowKey(values);
+    if (!groups.has(id)) groups.set(id, { keys: values, rows: [] });
+    groups.get(id).rows.push(row);
+  }
+  return [...groups.values()];
+}
+
+// ---------------------------------------------------------------- expressions
+
+/**
+ * Turns a resolved expression into a function of a source row. With groupKeys it becomes a
+ * function of a group, where only grouped expressions and aggregates are allowed.
+ * Conditions return true, false or null (unknown).
+ */
+function compile(node, groupKeys = null) {
+  if (groupKeys) {
+    const i = groupKeys.indexOf(signature(node));
+    if (i >= 0) return (group) => group.keys[i];
+  }
+  const sub = (child) => compile(child, groupKeys);
+  switch (node.t) {
+    case "num":
+    case "str": return () => node.v;
+    case "null": return () => null;
+    case "col": {
+      const { index, name } = node;
+      if (groupKeys) throw new Error(`"${name}" must be in GROUP BY or inside an aggregate such as SUM or COUNT.`);
+      return (row) => (isMissing(row[index][name]) ? null : row[index][name]);
+    }
+    case "agg": {
+      if (!groupKeys) throw new Error(`${node.fn} can't be used in WHERE. Use HAVING.`);
+      const get = node.arg ? compile(node.arg) : () => 1;
+      return (group) => aggregate(node, group.rows.map(get));
+    }
+    case "neg": {
+      const get = sub(node.e);
+      return (r) => arithmetic("-", 0, get(r));
+    }
+    case "bin": {
+      const [l, r] = [sub(node.l), sub(node.r)];
+      return (row) => arithmetic(node.op, l(row), r(row));
+    }
+    case "fn": return compileFunction(node, sub);
+    case "and": {
+      const [l, r] = [sub(node.l), sub(node.r)];
+      return (row) => and(l(row), r(row));
+    }
+    case "or": {
+      const [l, r] = [sub(node.l), sub(node.r)];
+      return (row) => not(and(not(l(row)), not(r(row))));
+    }
+    case "not": {
+      const get = sub(node.e);
+      return (row) => not(get(row));
+    }
+    case "isNull": {
+      const get = sub(node.e);
+      return (row) => isMissing(get(row));
+    }
+    case "cmp": return compileComparison(node, sub);
+    case "in": {
+      const tests = node.list.map((item) => compileComparison({ op: "=", l: node.e, r: item }, sub));
+      return (row) => not(tests.reduce((all, test) => and(all, not(test(row))), true));
+    }
+    case "between": {
+      const [get, lo, hi] = [node.e, node.lo, node.hi].map(sub);
+      return (row) => {
+        const v = get(row);
+        return and(compare(">=", v, lo(row)), compare("<=", v, hi(row)));
+      };
+    }
+    case "like": {
+      const [get, pattern] = [sub(node.l), sub(node.r)];
+      const constant = node.r.t === "str" ? likeRegex(node.r.v) : null;
+      return (row) => {
+        const v = get(row);
+        const p = pattern(row);
+        return v === null || p === null ? null : (constant ?? likeRegex(p)).test(String(v));
+      };
+    }
+    default: throw new Error(`Unsupported expression: ${node.t}.`);
+  }
+}
+
+const not = (v) => (v === null ? null : !v);
+const and = (a, b) => (a === false || b === false ? false : a === null || b === null ? null : true);
+
+/** Comparing with '' or 'null' asks "is it missing?", because those cells are NULL here. */
+function compileComparison({ op, l, r }, sub) {
+  for (const [literal, other] of [[l, r], [r, l]]) {
+    if (literal.t === "str" && isMissing(literal.v) && (op === "=" || op === "!=")) {
+      const get = sub(other);
+      return (row) => isMissing(get(row)) === (op === "=");
+    }
+  }
+  const [left, right] = [sub(l), sub(r)];
+  return (row) => compare(op, left(row), right(row));
+}
+
+function compare(op, left, right) {
+  let a = comparable(left);
+  let b = comparable(right);
+  if (!a || !b) return null;
+  if (op === "=" || op === "!=") return (a.kind === b.kind && a.value === b.value) === (op === "=");
+  if (a.kind !== b.kind) {
+    if (a.kind === 0 || b.kind === 0) return null; // "N/A" is neither above nor below 100.
+    a = { kind: 2, value: String(left).toLowerCase() };
+    b = { kind: 2, value: String(right).toLowerCase() };
+  }
+  const order = compareForSort(a, b);
+  switch (op) {
+    case "<": return order < 0;
+    case "<=": return order <= 0;
+    case ">": return order > 0;
+    default: return order >= 0;
+  }
+}
+
+/** % is any text and _ is one character; everything else is literal. */
+function likeRegex(pattern) {
+  const source = String(pattern)
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/%+/g, ".*")
+    .replace(/_/g, ".");
+  return new RegExp(`^${source}$`, "isu");
+}
+
+/** Hides binary rounding noise such as 0.1 + 0.2 = 0.30000000000000004. */
+const tidy = (n) => (Number.isFinite(n) ? Number(n.toPrecision(14)) : null);
+
+function arithmetic(op, left, right) {
+  const a = toNumber(left);
+  const b = toNumber(right);
+  if (a === null || b === null) return null;
+  switch (op) {
+    case "+": return tidy(a + b);
+    case "-": return tidy(a - b);
+    case "*": return tidy(a * b);
+    default: return b === 0 ? null : tidy(a / b);
+  }
+}
+
+function aggregate({ fn, distinct }, all) {
+  let values = all.filter((v) => !isMissing(v));
+  if (distinct) values = [...new Map(values.map((v) => [String(v), v])).values()];
+  if (fn === "COUNT") return values.length;
+
+  // Text in a number column (such as "N/A") is skipped.
+  const numbers = values.map(toNumber).filter((n) => n !== null);
+  const sum = () => numbers.reduce((a, b) => a + b, 0);
+  if (fn === "SUM") return numbers.length ? tidy(sum()) : null;
+  if (fn === "AVG") return numbers.length ? tidy(sum() / numbers.length) : null;
+
+  // MIN and MAX also work on dates and text, unless the values are mostly numbers.
+  const candidates = numbers.length * 2 >= values.length ? numbers : values;
+  const direction = fn === "MIN" ? 1 : -1;
+  let best = null;
+  for (const value of candidates) {
+    const key = comparable(value);
+    if (!best || compareForSort(key, best.key) * direction < 0) best = { value, key };
+  }
+  return best && best.value;
+}
+
+const DAY = 86_400_000;
+const TRUNCATE = {
+  year: (d) => Date.UTC(d.getUTCFullYear(), 0, 1),
+  quarter: (d) => Date.UTC(d.getUTCFullYear(), Math.floor(d.getUTCMonth() / 3) * 3, 1),
+  month: (d) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1),
+  week: (d) => Math.floor(d.getTime() / DAY) * DAY - ((d.getUTCDay() + 6) % 7) * DAY, // Weeks start on Monday.
+  day: (d) => Math.floor(d.getTime() / DAY) * DAY,
+};
+
+function compileFunction({ name, args }, sub) {
+  const [first, second] = args.map(sub);
+  const onText = (change) => (row) => {
+    const v = first(row);
+    return v === null ? null : change(String(v));
+  };
+  switch (name) {
+    case "LOWER": return onText((s) => s.toLowerCase());
+    case "UPPER": return onText((s) => s.toUpperCase());
+    case "TRIM": return onText((s) => s.trim());
+    case "ABS": return (row) => {
+      const n = toNumber(first(row));
+      return n === null ? null : Math.abs(n);
+    };
+    case "ROUND": return (row) => {
+      const n = toNumber(first(row));
+      const digits = second ? toNumber(second(row)) : 0;
+      if (n === null || digits === null) return null;
+      const scale = 10 ** digits;
+      return tidy(Math.round(tidy(n * scale)) / scale);
+    };
+    case "TYPEOF": return (row) => {
+      const v = first(row);
+      return isMissing(v) ? "null" : toNumber(v) === null ? "text" : "number";
+    };
+    case "DATE_TRUNC": {
+      const unit = args[0].t === "str" && args[0].v.toLowerCase();
+      const truncate = Object.hasOwn(TRUNCATE, unit || "") && TRUNCATE[unit];
+      if (!truncate) throw new Error(`DATE_TRUNC needs one of ${Object.keys(TRUNCATE).map((u) => `'${u}'`).join(", ")} first.`);
+      return (row) => {
+        const ms = toDate(second(row));
+        return ms === null ? null : new Date(truncate(new Date(ms))).toISOString().slice(0, 10);
+      };
+    }
+    default: throw new Error(`${name} is not supported.`);
+  }
 }
