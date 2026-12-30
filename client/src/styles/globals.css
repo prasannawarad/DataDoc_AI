@@ -474,7 +474,42 @@ textarea:focus {
   padding: 50px 20px;
   text-align: center;
   cursor: pointer;
+  margin-bottom: 14px;
+  width: 100%;
+  background: transparent;
+  font-family: "Sora", sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dd-drop-zone--active {
+  border-color: var(--accent);
+  background: rgba(6, 214, 160, 0.06);
+}
+
+.dd-sample {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 20px;
   margin-bottom: 30px;
+  background: var(--surface);
+  border: 1px solid rgba(6, 214, 160, 0.2);
+  border-radius: 10px;
+}
+
+.dd-sample-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-bright);
+  margin-bottom: 3px;
+}
+
+.dd-sample-desc {
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .dd-drop-icon {

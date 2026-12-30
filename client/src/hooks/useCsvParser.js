@@ -1,6 +1,7 @@
 import { useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { buildDataset } from "../lib/dataset.js";
+import { csvFileError } from "../lib/csvFile.js";
 import { ROUTES } from "../constants.js";
 
 /** Upload or drop of the main CSV. onDataset receives everything buildDataset() works out. */
@@ -10,6 +11,8 @@ export function useCsvParser({ onDataset, onError }) {
 
   const readFile = useCallback(
     async (file) => {
+      const wrongType = csvFileError(file);
+      if (wrongType) return onError(wrongType);
       try {
         onDataset(buildDataset(await file.text(), file.name));
         navigate(ROUTES.EXPLORE);
@@ -33,11 +36,9 @@ export function useCsvParser({ onDataset, onError }) {
     (e) => {
       e.preventDefault();
       const file = e.dataTransfer.files?.[0];
-      if (!file) return;
-      if (/\.csv$/i.test(file.name)) readFile(file);
-      else onError("Please choose a CSV file.");
+      if (file) readFile(file);
     },
-    [readFile, onError]
+    [readFile]
   );
 
   return { fileInputRef, handleFileUpload, handleDrop };

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { buildDataset, tableNameFromFile } from "../lib/dataset.js";
+import { csvFileError } from "../lib/csvFile.js";
 import { suggestJoinKeys } from "../lib/joinKeys.js";
 
 /** The optional second CSV, and which columns could join it to the main one. */
@@ -17,6 +18,11 @@ export function useSecondTable({ csvData, columns, setError }) {
   const addSecondTable = useCallback(
     async (file) => {
       if (!file) return null;
+      const wrongType = csvFileError(file);
+      if (wrongType) {
+        setError(wrongType);
+        return null;
+      }
       const read = ++latestRead.current;
       setError("");
       try {
