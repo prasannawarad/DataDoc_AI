@@ -1,6 +1,6 @@
 # DataDoc AI — Current Project State (Layout, Architecture, Tech Stack)
 
-This document describes the **current** state of the DataDoc AI codebase after the refactor + data-quality + proxy-only Gemini changes.
+This document describes the **current** state of the DataDoc AI codebase. The engine and context features marked *(no UI yet)* are built and tested, but no page uses them.
 
 ---
 
@@ -20,14 +20,23 @@ DataDoc_AI/
 │       ├── context/
 │       │   └── DataDocContext.jsx # Single source of truth for data pipeline + query state
 │       ├── hooks/
-│       │   ├── useCsvParser.js    # Upload → parse → infer → qualityReport (one-time)
+│       │   ├── useCsvParser.js    # Upload/drop → buildDataset()
+│       │   ├── useSecondTable.js  # Optional second CSV + join suggestions
 │       │   ├── useGemini.js       # ONLY Gemini entrypoint (proxy-only)
-│       │   └── useQueryEngine.js  # NL → SQL → executeQuery → history
+│       │   └── useQueryEngine.js  # runSql (no AI), NL → SQL, history
 │       ├── lib/
-│       │   ├── csvParser.js       # CSV parsing (quoted fields)
+│       │   ├── values.js          # Missing / number / date rules shared by everything below
+│       │   ├── csvParser.js       # CSV parsing (quotes, newlines in cells, CRLF, BOM, header names)
 │       │   ├── schemaInference.js # inferColumnTypes + schemaDesc builder
-│       │   ├── sqlEngine.js       # Custom SQL engine (runs the tree from sqlParser.js)
+│       │   ├── dataset.js         # buildDataset(): the whole CSV → profile pipeline
+│       │   ├── sqlParser.js       # SQL text ⇄ syntax tree
+│       │   ├── sqlEngine.js       # executeQuery(): runs the tree
 │       │   ├── dataQuality.js     # runQualityChecks() + detectors (source of truth)
+│       │   ├── columnProfile.js   # Column roles (ID, date, currency, ...) with a reason
+│       │   ├── joinKeys.js        # suggestJoinKeys() between two tables
+│       │   ├── refinements.js     # Follow-up chips, made by editing the syntax tree
+│       │   ├── queryEntry.js      # History entries, default chart, SQL-or-English check
+│       │   ├── sampleData.js      # Built-in orders + customers CSVs, TOUR_QUESTIONS
 │       │   ├── issueRanking.js    # rankIssues() + column usage extraction
 │       │   ├── issueInsights.js   # buildIssueInsightPrompt() only (no network)
 │       │   ├── gemini.js          # prompt templates only (no network)
@@ -84,16 +93,17 @@ DataDoc_AI/
 
 **Upload → parse → infer → quality → store in context**
 
+- **Pipeline**: `client/src/lib/dataset.js` (`buildDataset`)
 - **CSV parsing**: `client/src/lib/csvParser.js`
 - **Schema inference**: `client/src/lib/schemaInference.js`
-  - infers per-column types (numeric/text/date)
+  - infers per-column types (number/string/date) from the first 50 rows; date formats are listed in `values.js`, and slash dates are read as month/day/year
   - builds a schema description string used in prompting (`schemaDesc`)
 - **Data quality engine**: `client/src/lib/dataQuality.js`
   - runs automatically on upload
   - outputs a stable structure:
     - `{ issues: Issue[], score: number, summary: { total, high, medium, low, score } }`
 - **Single source of truth**: `client/src/context/DataDocContext.jsx`
-  - stores `csvData`, `columns`, `columnTypes`, `schemaDesc`, derived `schema`, and `qualityReport`
+  - stores `columnProfile`, `secondTable`, `isSample`, `csvData`, `columns`, `columnTypes`, `schemaDesc`, derived `schema`, and `qualityReport`
 
 ### Query engine (secondary, still supported)
 
@@ -103,8 +113,25 @@ DataDoc_AI/
 - **Gemini network entrypoint**: `client/src/hooks/useGemini.js`
   - proxy-only: `POST /api/query` and `POST /api/insights`
   - uses optional `VITE_API_BASE_URL` to target API origin; otherwise uses relative `/api/*`
-- **SQL execution**: `client/src/lib/sqlEngine.js` (custom engine; unchanged)
+- **Direct SQL**: `runSql(sql, { question })` runs without the AI. SQL typed in the question box (including "Fix this") takes this path too
+- **SQL execution**: `client/src/lib/sqlEngine.js`, see [SQL engine](#sql-engine)
 - **History**: `useQueryEngine` stores every run in `queryHistory` and manages `activeQueryIdx`
+
+### SQL engine
+
+`executeQuery(rows, columns, query, { tables })` returns `{ rows, columns }`. The main table is called `data`.
+
+- **Supported**: `SELECT [DISTINCT]`, aliases, `COUNT/SUM/AVG/MIN/MAX` (with `DISTINCT`), arithmetic, `WHERE` with `AND/OR/NOT/()`, comparisons, `LIKE`, `IN`, `BETWEEN`, `IS [NOT] NULL`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT/OFFSET`, one `INNER JOIN` on equal columns, `"quoted names"`, and the functions in `FUNCTIONS` in `sqlParser.js`
+- **Not supported** (clear error): `CASE`, subqueries, `WITH`, `UNION`, window functions, outer joins, more than one join
+- Empty cells and the text `null` are NULL. NULL never matches a comparison, and sorts last
+- Column names and text comparisons ignore case. `GROUP BY` and `DISTINCT` don't
+- Text in a number column is skipped by `SUM` and `AVG`
+- The grammar is described to the AI in `buildNlToSqlPrompt` (`lib/gemini.js`). Change both together
+
+### Sample data, column profile, chips and joins *(no UI yet)*
+
+- `loadSample()` opens 204 orders with planted problems of every issue type, plus 40 customers. `TOUR_QUESTIONS` carry their own SQL, so they work without an AI key
+- `columnProfile`, `refinements`, `joinSuggestions` and `addSecondTable(file)` are in the context. All are rules, not AI
 
 ### Data debugging (quality-first) Insights flow
 
@@ -166,10 +193,11 @@ Insights generation now incorporates system quality output:
 
 ### Data flow rules (current)
 
-- **Only `useCsvParser` computes**:
-  - `columns`, `rows`, `columnTypes`, `schemaDesc`, `qualityReport`
+- **Only `buildDataset` computes**:
+  - `columns`, `rows`, `columnTypes`, `schemaDesc`, `qualityReport`, `columnProfile`
 - **Only `useQueryEngine` executes**:
-  - NL → SQL generation + `executeQuery` + `queryHistory` mutation
+  - NL → SQL generation, `runSql`, `executeQuery` and `queryHistory` mutation
+- **A new file resets** history, insights and the second table
 - **Only `useGemini` talks to Gemini**:
   - there is exactly one network entrypoint, always via Express proxy
 - UI components are **view + navigation only**:
@@ -200,6 +228,12 @@ Insights generation now incorporates system quality output:
 
 - Google Gemini via `generativelanguage.googleapis.com` from the server
   - Models are listed in `server/src/askGemini.js`, shared by the Express server and the Netlify function
+
+---
+
+## Tests
+
+`npm test` at the repo root (or in `client/`) runs Vitest. Tests sit next to the files in `client/src/lib`, plus `context/DataDocContext.test.jsx` for the hooks. Components, the Express server and the Netlify function have no tests, and there is no CI.
 
 ---
 

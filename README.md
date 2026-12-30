@@ -74,6 +74,12 @@ npm run dev
 
 This starts **both** processes: the **Vite** dev server (default **http://localhost:5173**) and the **Express** Gemini proxy (default **http://localhost:3001**).
 
+### Test
+
+```bash
+npm test
+```
+
 ## Deploy
 
 `netlify.toml` builds the page and its API function together, on one domain. In Netlify, link this repo and set `GEMINI_API_KEY` as an environment variable. Uploading `client/dist` by hand publishes the page without its API, so every AI feature fails.
