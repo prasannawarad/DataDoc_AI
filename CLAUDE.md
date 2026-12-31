@@ -33,11 +33,13 @@ All optional. Without them only the AI features stop working.
 
 - The main table is always called `data` in SQL. The second is named after its file.
 - The SQL grammar is described twice: in `sqlParser.js` and in the prompt in `server/src/prompts.js`. Change both.
+- Never rewrite a cell on a guess. Convert only when the column's evidence is unambiguous (`numberStyle.js`, `findDateOrder()`); otherwise keep the text and tell the user in `notes` or an issue. `roundTrip.test.js` checks this. Prefer deleting a rule over adding one.
+- `toNumber()` never accepts a comma. Columns are cleaned of them once, on load.
 - `lib/values.js` decides what counts as missing, a number or a date. Don't write `Number(x)` or `x || ""` on a cell: blank would become 0, and 0 would become blank.
-- The pages, footer and README state what is sent to the AI. Change them with `aiPayload.js`. Nothing may be sent before the user asks.
+- The pages, footer and README state what is sent to the AI. Change them with `aiPayload.js`. The 60-column limit is in both `aiPayload.js` and `prompts.js`. Nothing may be sent before the user asks.
 - `server/src/prompts.js` and `askGemini.js` must stay free of npm packages: the Netlify function bundles them.
 - The origin check and rate limit protect the quota. They are not a login.
-- `02139` sorts as a number but isn't equal to `2139` in joins. Day-first dates are rewritten as year-month-day on load.
+- `02139` sorts as a number but isn't equal to `2139` in joins. `$5` isn't equal to `€5`.
 - "Show fix" only returns a cleaned result. Nothing changes the loaded data, so don't label it as if it did.
 - AI failures go to `aiError`, not `error`. A host without the API answers `/api/*` with the app's HTML page, sometimes with status 200.
 - Charts use the basic Plotly build (bar, scatter, pie). It loads with a script tag because Chrome won't retry a failed `import()`.

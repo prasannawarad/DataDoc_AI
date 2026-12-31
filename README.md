@@ -33,8 +33,8 @@ To try it, run the app and click **Try it with sample data** on the [first page]
 
 Without AI:
 
-- **Quality checks**: missing values, duplicate rows, outliers, text in number columns, mixed spellings, columns with too many values to group by, and rows with more or fewer cells than the header (with line numbers)
-- **Careful reading**: finds the delimiter (comma, semicolon, tab, pipe), day-first dates, decimal commas and older text encodings, and says when it did. No cell is dropped
+- **Quality checks**: missing values, duplicate rows, outliers, text in number columns, mixed spellings, columns with too many values to group by, rows with more or fewer cells than the header (with line numbers), day-first and month-first dates in one column, and stray leading zeros
+- **Careful reading**: finds the delimiter (comma, semicolon, tab, pipe), day-first dates, decimal commas, thousands separators and older text encodings, and says when it did. A value is converted only when its column, or the rest of the file, shows what it means. Otherwise the text stays as it is and the page says so. No cell is dropped, and **Split by** on Explore reads the file again with another delimiter
 - **Problem and fix queries**: each issue has one query for the rows and one for a cleaned result. They only read. The app never changes your file or the loaded data
 - **SQL engine** written for this project: `GROUP BY`, `HAVING`, `IN`, `BETWEEN`, `IS NULL`, one `INNER JOIN` and more ([full list](PROJECT_STATE.md#sql-engine))
 - **Column profiles** with a role and a reason
@@ -53,14 +53,14 @@ If the AI is missing, over its limit or slow, the app says so and the rest keeps
 
 Files are parsed and queried in the browser. Nothing is sent until you use an AI feature:
 
-- **A plain English question** sends the question, the row count, and each column's name, type, number of distinct values and up to 3 example values (40 characters each). With two tables open, it sends this for both.
+- **A plain English question** sends the question, the row count, and each column's name, type, number of distinct values and up to 3 example values (40 characters each). Only the first 60 columns of a table are sent. With two tables open, it sends this for both.
 - **Write AI summary** sends the same column details for the main table, its first 5 rows (cells cut to 80 characters), the quality score and up to 20 issue descriptions, which can quote values. The second table isn't sent.
 
 The server passes this to the Google Gemini API. A very small file can fit in that sample completely, so don't use the AI features on data you can't share. The code is `client/src/lib/aiPayload.js`.
 
 ## Architecture
 
-CSV parsing, checks and SQL run in the browser, with files read in a Web Worker. AI requests go through a small server that keeps the API key off the page. The browser sends data, not a prompt: the server checks it and writes the prompt itself (`server/src/prompts.js`), so the API is no use as a free general Gemini proxy. It also refuses requests from other sites. This protects the quota. It is not a login, and a script can still fake its origin.
+CSV parsing, checks and SQL run in the browser, with files read in a Web Worker. AI requests go through a small server that keeps the API key off the page. The browser sends data, not a prompt: the server checks it and writes the prompt itself (`server/src/prompts.js`), which limits misuse of the API as a general Gemini proxy. It also refuses requests from other sites and limits how often it can be called. This protects the quota. It is not a login: a script can fake its origin, and a question can still carry other text.
 
 **Flow:**
 
@@ -128,7 +128,8 @@ This runs the client's Vitest tests, then the server's tests (Express and the Ne
 
 - The free Gemini tier limits requests per minute and per day. A question or a summary is one request from the app, but when Gemini is busy the server retries, up to five calls in all. If the app says the limit is used up, wait a minute, or until the next day.
 - Everything is held in memory. In Chromium on an Apple Silicon Mac, a 53 MB file with 550,000 rows opened in about 6 seconds. The app warns above 25 MB. A page reload loses the file and the history.
-- Dates such as 03/04/2024 are read as month first if no row in the column shows otherwise. The app says so when it had to guess.
+- Dates such as 03/04/2024 are read as month first if no row in the column shows otherwise. With dots or dashes (03.04.2024) they stay text. The app says so in both cases.
+- `1,125` alone in a semicolon file could be 1.125 or 1125. If no other column shows the decimal style, it stays text and can't be added up.
 
 ## Tech stack
 

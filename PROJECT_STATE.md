@@ -28,6 +28,7 @@ DataDoc_AI/
 │       │   ├── values.js          # Missing / number / date rules shared by everything below
 │       │   ├── csvParser.js       # CSV parsing (quotes, newlines in cells, CRLF, BOM, header names)
 │       │   ├── schemaInference.js # inferColumnTypes()
+│       │   ├── numberStyle.js     # What commas and points mean in a number column: 1,125 as 1125 or 1.125
 │       │   ├── dataset.js         # readCsvText() decoding, buildDataset(): the whole CSV → profile pipeline
 │       │   ├── sqlParser.js       # SQL text ⇄ syntax tree
 │       │   ├── sqlEngine.js       # executeQuery(): runs the tree
@@ -58,6 +59,7 @@ DataDoc_AI/
 │           │   ├── ColumnProfileCards.jsx
 │           │   ├── SecondTablePanel.jsx
 │           │   ├── FileNotes.jsx
+│           │   ├── SplitBy.jsx
 │           │   ├── StatsGrid.jsx
 │           │   ├── PreviewChart.jsx
 │           │   └── DataQualityHub.jsx
@@ -110,12 +112,15 @@ DataDoc_AI/
 - **Schema inference**: `client/src/lib/schemaInference.js`
   - infers per-column types (number/string/date) from the first 1,000 values; formats are listed in `values.js`
 - **Reading choices**: whenever the file needed interpreting, `dataset.notes` says how, and `FileNotes` shows it
-  - delimiter: the one that splits the first 20 rows most evenly
+  - rule: a cell is rewritten only on clear evidence. Otherwise it stays as it is, and a note or an issue says so
+  - delimiter: the one that splits the first 20 rows most evenly. A comma loses a tie, because it also turns up inside text and numbers, and a note names the other fit. "Split by" on Explore reads the same `File` again with the chosen one, which clears the history and the second table
   - rows longer than the header get `extra_1`... columns; long and short rows are quality issues with line numbers
-  - day-first dates (any day above 12 in the column), and dotted or dashed dates, are rewritten as `2024-12-31`. Columns that fit both orders are read as month first (dots: day first), and the profile says so
-  - decimal commas become points in files not separated by commas
-  - `1,100` and `$1,100` count as numbers everywhere, and keep their text
-  - `02139` keeps its column text. It sorts by value, but only equals the text `02139`, or the bare number 2139 in SQL. So joins on ZIP codes don't match `2139`
+  - day-first, dotted and dashed dates are rewritten as `2024-12-31` when a day above 12 proves the order. If nothing proves it, `03/04/2024` is read as month first without changing it, and `03.04.2024` stays text
+  - dotted or dashed dates with a two-digit year look like versions (`1.1.10`) and part codes, so they need a date word in the column name and every value to fit
+  - a column with both orders stays text and gets a `mixed_date_order` issue
+  - commas in numbers (`numberStyle.js`): a column that fits only one style (`2,5` or `1,234.50`) is converted to `2.5` or `1234.50`. A column that fits both (`1,125`) follows the file's other columns, and in a comma file means thousands. Otherwise it stays text. `101,201` could be a list, so it needs a money name or a clearer number in the column
+  - `02139` keeps its column text if the name says ID, or most values start with 0 or have as many digits. A stray `0100` among numbers is a `leading_zero` issue instead.
+  - `02139` sorts by value, but only equals the text `02139`, or the bare number 2139 in SQL. So joins on ZIP codes don't match `2139`
 - **Data quality engine**: `client/src/lib/dataQuality.js`
   - runs automatically on upload
   - outputs a stable structure:
@@ -137,13 +142,15 @@ DataDoc_AI/
 
 ### SQL engine
 
-`executeQuery(rows, columns, query, { tables })` returns `{ rows, columns }`. The main table is called `data`.
+`executeQuery(rows, columns, query, { tables })` returns `{ rows, columns, sourceColumns }`. The main table is called `data`.
 
 - **Supported**: `SELECT [DISTINCT]`, aliases, `COUNT/SUM/AVG/MIN/MAX` (with `DISTINCT`), arithmetic, `WHERE` with `AND/OR/NOT/()`, comparisons, `LIKE`, `IN`, `BETWEEN`, `IS [NOT] NULL`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT/OFFSET`, one `INNER JOIN` on equal columns, `"quoted names"`, and the functions in `FUNCTIONS` in `sqlParser.js`
 - **Not supported** (clear error): `CASE`, subqueries, `WITH`, `UNION`, window functions, outer joins, more than one join
 - Empty cells and the text `null` are NULL. NULL never matches a comparison, and sorts last
 - Column names and text comparisons ignore case. `GROUP BY` and `DISTINCT` don't
 - Text in a number column is skipped by `SUM` and `AVG`
+- `$5` and `€5` are never equal, and can't be ordered by `<` or `>`. Both equal the bare number 5
+- `MIN` and `MAX` return codes such as `00501` as written. `sourceColumns` in the result says which column a value came from, so `MAX(year) AS y` still shows as a year
 - Calculations keep full precision; values are rounded to 15 digits only when compared, grouped or shown
 - The grammar is described to the AI in `server/src/prompts.js`. Change both together (`aiPayload.test.js` checks the function list)
 
