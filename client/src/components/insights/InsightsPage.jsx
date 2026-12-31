@@ -4,7 +4,7 @@ import { ROUTES } from "../../constants.js";
 import { SENDS } from "../../lib/aiPayload.js";
 import { exportReport } from "../../lib/reportExport.js";
 import { AiNotice } from "../common/AiNotice.jsx";
-import { LoadingDots } from "../common/LoadingDots.jsx";
+import { PenLoader } from "../common/PenLoader.jsx";
 import { DataQualityCard } from "./DataQualityCard.jsx";
 import { FindingsCard } from "./FindingsCard.jsx";
 import { SuggestedQueries } from "./SuggestedQueries.jsx";
@@ -38,7 +38,7 @@ export function InsightsPage() {
     useDataDoc();
 
   return (
-    <div className="dd-page-animate">
+    <div className="legacy">
       <div className="dd-page-header dd-page-header--split">
         <div>
           <h1 className="dd-page-title">Insights</h1>
@@ -61,7 +61,7 @@ export function InsightsPage() {
 
       {insightsLoading ? (
         <div className="dd-card dd-insights-loading" role="status">
-          <LoadingDots />
+          <PenLoader />
           <p className="dd-loading-text">AI is writing the summary...</p>
         </div>
       ) : (

@@ -16,13 +16,13 @@ export const MAX_ROWS = 100;
 const MAX_LINES_LISTED = 3;
 
 /** Every mark for these rows, the most important problem first. rows can be the first part of the table. */
-export function marksFor(issues, { rows, columns, rowLines }) {
+export function marksFor(issues, { rows, columns, rowLines, lineWord = linesName(rowLines) }) {
   return issues.flatMap((issue) => {
     const { mark: type, says } = plainIssue(issue);
     const found = locateIssue(issue, rows, columns, rowLines);
     if (!found.columns) {
       const repeats = repeatedRows(rows, columns);
-      return found.rows.map((row) => ({ row, column: null, type, says: `same as row ${rowLines[repeats.get(row)]}`, issueId: issue.id }));
+      return found.rows.map((row) => ({ row, column: null, type, says: `same as ${lineWord} ${rowLines[repeats.get(row)]}`, issueId: issue.id }));
     }
     return found.rows.flatMap((row) =>
       found.columns
@@ -31,6 +31,9 @@ export function marksFor(issues, { rows, columns, rowLines }) {
     );
   });
 }
+
+/** What the numbers beside the rows count. They match a spreadsheet's rows until a blank line or a cell over two lines. */
+export const linesName = (rowLines) => (rowLines.at(-1) === rowLines.length + 1 ? "row" : "line");
 
 /** What plainIssue() needs for an exact reason. */
 export function issueFacts(issue, table, columnProfile = []) {
@@ -79,7 +82,7 @@ function unfoldRepeats(issue, table, result) {
   }
   const byKey = new Map([...copies].map(([first, all]) => [rowKey(columns.map((c) => rows[first][c])), all]));
   const indexes = result.rows.slice(0, MAX_ROWS).flatMap((group) => byKey.get(rowKey(columns.map((c) => group[c]))) ?? []).slice(0, MAX_ROWS);
-  const shown = { rows: indexes.map((i) => rows[i]), columns, rowLines: indexes.map((i) => rowLines[i]) };
+  const shown = { rows: indexes.map((i) => rows[i]), columns, rowLines: indexes.map((i) => rowLines[i]), lineWord: linesName(rowLines) };
   return {
     rows: shown.rows,
     columns,

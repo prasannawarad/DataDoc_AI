@@ -1,18 +1,8 @@
-/**
- * Route paths and shared UI constants (matches original DataDoc AI PAGES).
- */
-
+/** Route paths. The tabs call them Problems, Data, Ask and Summary; the addresses are older and stay. */
 export const ROUTES = {
   UPLOAD: "/",
   EXPLORE: "/explore",
+  DATA: "/data",
   QUERY: "/query",
   INSIGHTS: "/insights",
-};
-
-/** @deprecated Use ROUTES — kept for parity with original PAGES enum */
-export const PAGES = {
-  UPLOAD: "upload",
-  EXPLORE: "explore",
-  QUERY: "query",
-  INSIGHTS: "insights",
 };

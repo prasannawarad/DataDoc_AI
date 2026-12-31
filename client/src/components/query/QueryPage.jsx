@@ -7,7 +7,7 @@ import { ResultsTable } from "./ResultsTable.jsx";
 import { RefinementChips } from "./RefinementChips.jsx";
 import { TourPanel } from "./TourPanel.jsx";
 import { AiNotice } from "../common/AiNotice.jsx";
-import { LoadingDots } from "../common/LoadingDots.jsx";
+import { PenLoader } from "../common/PenLoader.jsx";
 
 export function QueryPage() {
   const { queryHistory, activeQuery, queryLoading, aiError, isSample, tourOpen, setTourOpen, setNlQuery, queryInputRef } =
@@ -21,7 +21,7 @@ export function QueryPage() {
   }, [activeQuery?.id]);
 
   return (
-    <div className="dd-page-animate">
+    <div className="legacy">
       <div className="dd-page-header">
         <h1 className="dd-page-title">Query</h1>
         <p className="dd-page-desc">Use SQL or plain English. Queries only read your data, never change it.</p>
@@ -51,7 +51,7 @@ export function QueryPage() {
         <div className="dd-results-panel">
           {queryLoading && (
             <div className="dd-card dd-loading-card" role="status">
-              <LoadingDots />
+              <PenLoader />
               <p className="dd-loading-text">AI is writing the SQL...</p>
             </div>
           )}

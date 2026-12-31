@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
-import { FileNotes } from "./FileNotes.jsx";
-import { SplitBy } from "./SplitBy.jsx";
+import { FileNotes } from "../common/FileNotes.jsx";
+import { SplitBy } from "../common/SplitBy.jsx";
 
 function JoinSuggestion({ join, rowCount, tableName, onRun }) {
   return (

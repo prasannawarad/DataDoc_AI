@@ -1,10 +1,6 @@
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { ROUTES } from "../../constants.js";
-import { LoadingDots } from "../common/LoadingDots.jsx";
-
-const BIG_FILE = 25_000_000;
 
 const FEATURES = [
   { icon: "◈", title: "Quality checks", desc: "Finds blanks, duplicates, outliers and mixed spellings" },
@@ -14,26 +10,11 @@ const FEATURES = [
 ];
 
 export function UploadPage() {
-  const { fileInputRef, handleFileUpload, handleDrop, loadSample, readingFile } = useDataDoc();
+  const { fileInputRef, loadSample } = useDataDoc();
   const navigate = useNavigate();
-  const [dragging, setDragging] = useState(false);
 
   return (
-    // The whole page takes drops, so a near miss doesn't make the browser open the file.
-    <div
-      className="dd-page-upload"
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false);
-      }}
-      onDrop={(e) => {
-        setDragging(false);
-        handleDrop(e);
-      }}
-    >
+    <div className="legacy dd-page-upload">
       <div className="dd-hero-wrap">
         <h1 className="dd-hero-title">
           Debug your <span style={{ color: "var(--accent)" }}>data</span>
@@ -46,30 +27,13 @@ export function UploadPage() {
 
       <button
         type="button"
-        className={`drop-zone dd-drop-zone ${dragging ? "dd-drop-zone--active" : ""}`}
+        className="drop-zone dd-drop-zone"
         onClick={() => fileInputRef.current?.click()}
       >
         <span className="dd-drop-icon" aria-hidden="true">◆</span>
-        <span className="dd-drop-title">{dragging ? "Drop it here" : "Drop a CSV here"}</span>
+        <span className="dd-drop-title">Drop a CSV here</span>
         <span className="dd-drop-hint">or click to choose a file. It is read in your browser.</span>
       </button>
-      {readingFile && (
-        <div className="dd-card dd-reading" role="status">
-          <LoadingDots />
-          <p className="dd-loading-text">
-            Reading {readingFile.name}...
-            {readingFile.size > BIG_FILE && ` At ${Math.round(readingFile.size / 1e6)} MB this can take a while and use a lot of memory.`}
-          </p>
-        </div>
-      )}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".csv,.tsv,.txt"
-        aria-label="CSV file"
-        onChange={handleFileUpload}
-        hidden
-      />
 
       <div className="dd-sample">
         <div>
@@ -84,7 +48,7 @@ export function UploadPage() {
           className="dd-btn-primary"
           onClick={() => {
             loadSample();
-            navigate(ROUTES.QUERY);
+            navigate(ROUTES.EXPLORE);
           }}
         >
           Try it with sample data

@@ -1,24 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { loadPlotly } from "../../lib/plotly.js";
 import { isMissing, showValue, toNumber } from "../../lib/values.js";
-import { PIE_COLORS } from "../../styles/theme.js";
+import { PIE_COLORS, THEME } from "../../styles/theme.js";
 
-const GREEN = "#06D6A0";
-const MONO = "JetBrains Mono, monospace";
 const MAX_SLICES = 12;
 
 // All of these are in plotly.js-basic, a build a quarter of the size of the full one.
 const TRACES = {
-  bar: (x, y) => ({ x, y, type: "bar", marker: { color: GREEN, opacity: 0.85 } }),
-  line: (x, y) => ({ x, y, type: "scatter", mode: "lines+markers", line: { color: GREEN, width: 2.5 }, marker: { size: 5, color: GREEN } }),
-  scatter: (x, y) => ({ x, y, type: "scatter", mode: "markers", marker: { color: GREEN, size: 8, opacity: 0.7 } }),
+  bar: (x, y) => ({ x, y, type: "bar", marker: { color: THEME.blue } }),
+  line: (x, y) => ({ x, y, type: "scatter", mode: "lines+markers", line: { color: THEME.blue, width: 2.5 }, marker: { size: 5, color: THEME.blue } }),
+  scatter: (x, y) => ({ x, y, type: "scatter", mode: "markers", marker: { color: THEME.blue, size: 8, opacity: 0.7 } }),
   pie: (x, y) => ({
     labels: x.slice(0, MAX_SLICES),
     values: y.slice(0, MAX_SLICES),
     type: "pie",
     hole: 0.4,
     marker: { colors: PIE_COLORS },
-    textfont: { size: 11, color: "#E2E8F0" },
+    textfont: { size: 13, color: "#fff" },
   }),
 };
 
@@ -28,17 +26,17 @@ const plain = (text) => showValue(text).replace(/&/g, "&amp;").replace(/</g, "&l
 export function buildChart({ rows }, chartType, { x_column, y_column, title }) {
   const x = rows.map((r) => (isMissing(r[x_column]) ? "(blank)" : typeof r[x_column] === "string" ? plain(r[x_column]) : r[x_column]));
   const y = rows.map((r) => toNumber(r[y_column]));
-  const axis = { gridcolor: "#1E293B", linecolor: "#334155", automargin: true };
+  const axis = { gridcolor: THEME.grid, linecolor: THEME.ink2, automargin: true };
   const layout = {
-    title: { text: plain(title || ""), font: { family: MONO, size: 14, color: "#CBD5E1" } },
+    title: { text: plain(title || ""), font: { family: THEME.font, size: 17, color: THEME.ink } },
     paper_bgcolor: "transparent",
     plot_bgcolor: "transparent",
-    font: { family: MONO, color: "#94A3B8", size: 11 },
+    font: { family: THEME.font, color: THEME.ink, size: 13 },
     margin: { t: 40, r: 20, b: 30, l: 50 },
     xaxis: { ...axis, tickangle: x.length > 10 ? -45 : "auto" },
     yaxis: axis,
     showlegend: chartType === "pie",
-    legend: { font: { size: 10, color: "#94A3B8" } },
+    legend: { font: { size: 13, color: THEME.ink } },
     height: 340,
   };
   return [[TRACES[chartType](x, y)], layout, { responsive: true, displayModeBar: false }];

@@ -1,30 +1,45 @@
-import { useLayoutEffect } from "react";
-import { BrowserRouter, Routes, Route, Link, useLocation } from "react-router-dom";
-import { DataDocProvider, useDataDoc } from "./context/DataDocContext.jsx";
+import { useEffect, useLayoutEffect } from "react";
+import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import { ROUTES } from "./constants.js";
-import { Navbar } from "./components/layout/Navbar.jsx";
-import { Footer } from "./components/layout/Footer.jsx";
+import { DataDocProvider, useDataDoc } from "./context/DataDocContext.jsx";
 import { ErrorBanner } from "./components/common/ErrorBanner.jsx";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
+import { PageMessage } from "./components/common/PageMessage.jsx";
+import { DataPage } from "./components/data/DataPage.jsx";
+import { InsightsPage } from "./components/insights/InsightsPage.jsx";
+import { FileDrop } from "./components/layout/FileDrop.jsx";
+import { Footer } from "./components/layout/Footer.jsx";
+import { ReadingStrip } from "./components/layout/ReadingStrip.jsx";
+import { TopBar } from "./components/layout/TopBar.jsx";
+import { ProblemsPage } from "./components/problems/ProblemsPage.jsx";
+import { QueryPage } from "./components/query/QueryPage.jsx";
 import { RequireData } from "./components/routing/RequireData.jsx";
 import { UploadPage } from "./components/upload/UploadPage.jsx";
-import { ExplorePage } from "./components/explore/ExplorePage.jsx";
-import { QueryPage } from "./components/query/QueryPage.jsx";
-import { InsightsPage } from "./components/insights/InsightsPage.jsx";
+
+const HOME_TITLE = document.title; // From index.html.
+const TITLES = {
+  [ROUTES.EXPLORE]: "Problems",
+  [ROUTES.DATA]: "Data",
+  [ROUTES.QUERY]: "Ask",
+  [ROUTES.INSIGHTS]: "Summary",
+};
 
 function NotFound() {
   return (
-    <div className="dd-card">
-      <h1 className="dd-page-title">There is no page here</h1>
-      <p className="dd-page-desc">
-        <Link to={ROUTES.UPLOAD}>Go to the first page</Link>
-      </p>
-    </div>
+    <PageMessage
+      text="404"
+      title="There is no page here"
+      actions={<Link className="btn" to={ROUTES.UPLOAD}>Go to the first page</Link>}
+    >
+      <p>The address may have a typo in it.</p>
+    </PageMessage>
   );
 }
 
+const withData = (page) => <RequireData>{page}</RequireData>;
+
 export function AppShell() {
-  const { setError, error } = useDataDoc();
+  const { setError, error, fileName } = useDataDoc();
   const { pathname } = useLocation();
 
   // A layout effect, so it runs before a page scrolls to its own content.
@@ -32,46 +47,33 @@ export function AppShell() {
     window.scrollTo(0, 0);
   }, [pathname]);
 
+  useEffect(() => {
+    const page = TITLES[pathname];
+    document.title = page && fileName ? `${page} in ${fileName} | DataDoc AI` : HOME_TITLE;
+  }, [pathname, fileName]);
+
   return (
-    <div className="dd-wrapper">
-      <Navbar />
+    <div className="app">
+      <a className="skip" href="#content">Skip to the page</a>
+      <TopBar />
+      <FileDrop />
+      <ReadingStrip />
+      <ErrorBanner message={error} onDismiss={() => setError("")} />
 
-      <main className="dd-main">
-        <ErrorBanner message={error} onDismiss={() => setError("")} />
-
+      <main id="content" tabIndex={-1}>
         <ErrorBoundary key={pathname}>
           <Routes>
             <Route path={ROUTES.UPLOAD} element={<UploadPage />} />
-            <Route
-              path={ROUTES.EXPLORE}
-              element={
-                <RequireData>
-                  <ExplorePage />
-                </RequireData>
-              }
-            />
-            <Route
-              path={ROUTES.QUERY}
-              element={
-                <RequireData>
-                  <QueryPage />
-                </RequireData>
-              }
-            />
-            <Route
-              path={ROUTES.INSIGHTS}
-              element={
-                <RequireData>
-                  <InsightsPage />
-                </RequireData>
-              }
-            />
+            <Route path={ROUTES.EXPLORE} element={withData(<ProblemsPage />)} />
+            <Route path={ROUTES.DATA} element={withData(<DataPage />)} />
+            <Route path={ROUTES.QUERY} element={withData(<QueryPage />)} />
+            <Route path={ROUTES.INSIGHTS} element={withData(<InsightsPage />)} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </ErrorBoundary>
-
-        <Footer />
       </main>
+
+      <Footer />
     </div>
   );
 }

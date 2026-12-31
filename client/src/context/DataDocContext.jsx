@@ -25,13 +25,16 @@ import { rankIssues, getColumnsUsedInQueries } from "../lib/issueRanking.js";
 const DataDocContext = createContext(null);
 
 const NO_DATA = {
+  datasetId: 0, // Another number for every file opened, for pages that must start fresh.
   csvData: null, // rows[]
+  rowLines: [], // The line of the file each row starts on.
   columns: [],
   columnTypes: {},
   notes: [],
   fileName: "",
   file: null, // The File, to read again. The sample has none.
   delimiter: ",",
+  choseDelimiter: false, // The user picked it, so keep offering the choice.
   qualityReport: null,
   columnProfile: [],
   isSample: false,
@@ -53,7 +56,8 @@ export function DataDocProvider({ children }) {
   const columnTypes = context.columnTypes;
   const fileName = context.fileName;
   const qualityReport = context.qualityReport;
-  const { columnProfile, isSample, notes, file, delimiter } = context;
+  const { columnProfile, isSample, notes, file, delimiter, choseDelimiter, rowLines, datasetId } = context;
+  const [openIssueId, setOpenIssueId] = useState(null); // The problem shown on the Problems page.
 
   const [insights, setInsights] = useState(null);
   const [insightsLoading, setInsightsLoading] = useState(false);
@@ -111,18 +115,22 @@ export function DataDocProvider({ children }) {
   const openDataset = useCallback(
     (dataset, { isSample = false } = {}) => {
       resetDataSession();
-      setContext({
+      setOpenIssueId(dataset.qualityReport.issues[0]?.id ?? null);
+      setContext((previous) => ({
+        datasetId: previous.datasetId + 1,
         csvData: dataset.rows,
+        rowLines: dataset.rowLines,
         columns: dataset.columns,
         columnTypes: dataset.columnTypes,
         notes: dataset.notes,
         fileName: dataset.fileName,
         file: dataset.file ?? null,
         delimiter: dataset.delimiter,
+        choseDelimiter: Boolean(dataset.choseDelimiter),
         qualityReport: dataset.qualityReport,
         columnProfile: dataset.columnProfile,
         isSample,
-      });
+      }));
     },
     [resetDataSession]
   );
@@ -173,12 +181,6 @@ export function DataDocProvider({ children }) {
     }
   }, [csvData, columns, columnTypes, qualityReport, callGeminiInsightsJson, queryHistory]);
 
-  const clearCsvAndGoUpload = useCallback(() => {
-    cancelRead();
-    setContext(NO_DATA);
-    resetDataSession();
-  }, [resetDataSession, cancelRead]);
-
   const activeQuery = useMemo(() => {
     if (activeQueryIdx === null || !queryHistory.length) return null;
     return queryHistory[activeQueryIdx] || null;
@@ -190,13 +192,16 @@ export function DataDocProvider({ children }) {
   );
 
   const value = {
+    datasetId,
     csvData,
+    rowLines,
     columns,
     columnTypes,
     notes,
     fileName,
     file,
     delimiter,
+    choseDelimiter,
     splitFileBy,
 
     insights,
@@ -205,6 +210,8 @@ export function DataDocProvider({ children }) {
     generateInsights,
     qualityReport,
     columnProfile,
+    openIssueId,
+    setOpenIssueId,
 
     isSample,
     loadSample,
@@ -238,8 +245,6 @@ export function DataDocProvider({ children }) {
     submitQuery,
     runSql,
     refinements,
-
-    clearCsvAndGoUpload,
   };
 
   return (

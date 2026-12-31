@@ -24,7 +24,7 @@ export function useCsvParser({ onDataset, onError }) {
         const dataset = await openCsv(file, "data", options);
         if (read !== latestRead.current) return;
         onDataset(dataset);
-        navigate(ROUTES.EXPLORE);
+        if (!options?.delimiter) navigate(ROUTES.EXPLORE); // Reading the same file again stays on the page.
       } catch (err) {
         if (read === latestRead.current) onError(err.message);
       } finally {

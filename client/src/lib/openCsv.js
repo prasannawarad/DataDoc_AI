@@ -10,7 +10,7 @@ export async function openCsv(file, tableName, options = {}) {
     const buffer = await file.arrayBuffer().catch(() => {
       throw new Error("the browser can't open it. If it was moved or changed, choose it again.");
     });
-    return { ...(await build(buffer, file.name, tableName, options)), file };
+    return { ...(await build(buffer, file.name, tableName, options)), file, choseDelimiter: Boolean(options.delimiter) };
   } catch (err) {
     throw new Error(`Couldn't read ${file.name}: ${err.message}`);
   }
