@@ -1,7 +1,7 @@
 /**
  * dataQuality.js — DataDoc AI Data Quality Engine
  * Detects: missing values, duplicates, type mismatches,
- * numeric outliers (z-score), high-cardinality, inconsistent categories, and rows that don't fit the header.
+ * numeric outliers (z-score), high-cardinality, inconsistent categories, rows that don't fit the header, mixed date orders and stray leading zeros.
  *
  * Each issue carries two queries that run in sqlEngine.js:
  *   viewQuery shows the problem; fixQuery returns the data without it (or, where no
@@ -10,7 +10,7 @@
  * Usage: import { runQualityChecks } from '../lib/dataQuality';
  *        const report = runQualityChecks(data, columns, columnTypes);
  */
-import { isIdName, isMissing, isYearName, rowKey, toNumber } from "./values.js";
+import { hasLeadingZero, isIdName, isMissing, isYearName, rowKey, toNumber } from "./values.js";
 import { quoteIdent } from "./sqlParser.js";
 
 const percent = (count, total) => parseFloat(((count / total) * 100).toFixed(1));
@@ -33,6 +33,42 @@ export function detectRowShape({ longLines = [], shortLines = [], extraColumns =
       `SELECT * FROM data WHERE ${quoteIdent(last)} IS NULL`,
       'The cells missing at the end are left blank')
   ].filter(Boolean);
+}
+
+/** Columns findDateOrder() found both orders in. Only the owner can say which is meant, so nothing is converted. */
+export function detectMixedDates(mixedDates, total) {
+  return mixedDates.map(({ column, conflict, count }) => {
+    const name = quoteIdent(column);
+    return {
+      type: 'mixed_date_order',
+      column,
+      rowCount: count,
+      pct: percent(count, total),
+      severity: 'high',
+      label: `"${column}" mixes day-first and month-first dates (${conflict[0]} and ${conflict[1]})`,
+      viewQuery: `SELECT ${name}, COUNT(*) AS row_count FROM data GROUP BY ${name} ORDER BY COUNT(*) DESC`,
+      note: 'Left as written and treated as text, because 03/04/2024 could be either'
+    };
+  });
+}
+
+/** A zero in front in a number column. In a column of codes it would be right, and the column would be text. */
+export function detectLeadingZeros(data, columnTypes) {
+  return Object.keys(columnTypes).filter(c => columnTypes[c] === 'number').map(col => {
+    const found = data.map(r => r[col]).filter(hasLeadingZero);
+    if (!found.length) return null;
+    const name = quoteIdent(col);
+    return {
+      type: 'leading_zero',
+      column: col,
+      rowCount: found.length,
+      pct: percent(found.length, data.length),
+      severity: 'low',
+      label: `${found.length} number${found.length === 1 ? '' : 's'} in "${col}" with a zero in front (e.g. "${found[0].trim()}")`,
+      viewQuery: `SELECT * FROM data WHERE TYPEOF(${name}) = 'number' AND TRIM(${name}) LIKE '0_%' AND ${name} NOT LIKE '%.%' AND ${name} NOT LIKE '%e%'`,
+      note: 'It may be a typo, or a code among the numbers'
+    };
+  }).filter(Boolean);
 }
 
 export function detectMissing(data, columns) {
@@ -194,7 +230,7 @@ export function detectInconsistentCategories(data, stringColumns) {
  * @param {Array<Object>} data       - parsed CSV rows
  * @param {Array<string>} columns    - column names
  * @param {Object}        columnTypes - { col: 'number'|'string'|'date' }
- * @param {Object}        shape      - longLines, shortLines and extraColumns from parseCSV()
+ * @param {Object}        shape      - longLines, shortLines and extraColumns from parseCSV(), mixedDates from dataset.js
  */
 export function runQualityChecks(data, columns, columnTypes, shape = {}) {
   if (!data?.length) {
@@ -213,8 +249,10 @@ export function runQualityChecks(data, columns, columnTypes, shape = {}) {
     ...detectRowShape(shape, data, columns),
     // Extra columns are blank for every normal row, which is no second problem.
     ...detectMissing(data, columns.filter(c => !shape.extraColumns?.includes(c))),
+    ...detectMixedDates(shape.mixedDates ?? [], totalRows),
     detectDuplicates(data, columns),
     ...detectTypeIssues(data, columnTypes),
+    ...detectLeadingZeros(data, columnTypes),
     ...detectOutliers(data, numeric),
     ...detectHighCardinality(data, strings),
     ...detectInconsistentCategories(data, strings)

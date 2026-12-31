@@ -8,8 +8,8 @@ function Cell({ value, column }) {
   return showValue(value).slice(0, MAX_CELL);
 }
 
-/** A table that scrolls inside its own box. Focusable, so the arrow keys can scroll it. */
-export function DataTable({ columns, rows, label }) {
+/** A table that scrolls inside its own box. sourceColumns: see executeQuery(). Focusable, so the arrow keys can scroll it. */
+export function DataTable({ columns, rows, label, sourceColumns = {} }) {
   return (
     <div className="dd-table-scroll" tabIndex={0} role="region" aria-label={label}>
       <table className="data-table">
@@ -25,7 +25,7 @@ export function DataTable({ columns, rows, label }) {
             <tr key={i}>
               {columns.map((c) => (
                 <td key={c}>
-                  <Cell value={row[c]} column={c} />
+                  <Cell value={row[c]} column={sourceColumns[c] ?? c} />
                 </td>
               ))}
             </tr>

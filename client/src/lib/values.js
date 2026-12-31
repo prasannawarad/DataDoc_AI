@@ -3,6 +3,9 @@
  * the column profile and the join suggestions all share these rules and can't disagree.
  */
 
+/** The share of a column's values that must fit, so a few bad ones don't hide what it holds. */
+export const MOST = 0.7;
+
 /** Empty cells and the word "null" count as missing. */
 export function isMissing(v) {
   if (v === null || v === undefined) return true;
@@ -12,21 +15,20 @@ export function isMissing(v) {
 }
 
 const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
-// "1,100", "$1,200.50", "-$4", "$-4", "($1,000)". Indian grouping (1,00,000) too.
-const MONEY = /^(\()?([+-])?\s?([$€£₹])?\s?([+-])?(\d{1,3}(?:,\d{2,3})*,\d{3}|\d+)(\.\d+)?(\))?$/;
+const MONEY = /^(\()?([+-])?\s?[$€£₹]\s?([+-])?(\d+)(\.\d+)?(\))?$/; // "$1200.50", "-$4", "$-4", "($1000)"
 
-/** A number, or null. Very long digit strings (card numbers, long IDs) stay text: JS would round them. */
+/** A number, or null. A comma is never part of one: numberStyle.js decides what commas mean, for a whole column. Very long digit strings (card numbers, long IDs) stay text: JS would round them. */
 export function toNumber(v) {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
   if (typeof v !== "string") return null;
   const s = v.trim();
   if (NUMBER.test(s)) return readNumber(s, /^[+-]?\d+$/.test(s));
-  const m = /[,$€£₹]/.test(s) && MONEY.exec(s);
+  const m = MONEY.exec(s);
   if (!m) return null;
-  const [, open, sign, currency, innerSign, whole, decimals = "", close] = m;
-  if (Boolean(open) !== Boolean(close) || (open && !currency) || (sign && innerSign)) return null;
+  const [, open, sign, innerSign, whole, decimals = "", close] = m;
+  if (Boolean(open) !== Boolean(close) || (sign && innerSign)) return null;
   const isNegative = open || sign === "-" || innerSign === "-";
-  return readNumber((isNegative ? "-" : "") + whole.replace(/,/g, "") + decimals, !decimals);
+  return readNumber((isNegative ? "-" : "") + whole + decimals, !decimals);
 }
 
 function readNumber(text, isWhole) {
@@ -40,6 +42,9 @@ export const currencyOf = (v) => /[$€£₹]/.exec(v)?.[0] ?? null;
 /** Codes such as "007" and ZIP "02139". They sort as numbers but aren't equal to "7" or "2139". */
 export const hasLeadingZero = (v) => typeof v === "string" && /^\s*0\d+\s*$/.test(v);
 
+/** What makes equal numbers different values: "007" isn't "7", and "$5" isn't "€5". */
+const marker = (v) => (hasLeadingZero(v) ? v.trim() : (typeof v === "string" && currencyOf(v)) || "");
+
 /** Hides binary rounding noise such as 0.1 + 0.2 = 0.30000000000000004. Whole numbers stay exact. */
 export const tidy = (n) => (Number.isInteger(n) ? n : Number(n.toPrecision(15)));
 
@@ -49,6 +54,12 @@ export const nameWords = (name) => name.replace(/([a-z])([A-Z])/g, "$1 $2").toLo
 
 /** True for names like "ID", "customerId", "Postal Code", "ZIP". */
 export const isIdName = (name) => ID_WORDS.has(nameWords(name).at(-1)) || /^(zip|postal)/i.test(name);
+const DATE_WORDS = new Set("date dates datetime timestamp day dob birthday birthdate datum fecha".split(" "));
+const isDateName = (name) => nameWords(name).some((w) => DATE_WORDS.has(w));
+
+const MONEY_NAME = /(^|[_\s-])(price|cost|amount|revenue|sales|salary|income|profit|fee|tax|budget|spend|payment|usd|eur|gbp|inr)([_\s-]|$)/i;
+export const isMoneyName = (name) => MONEY_NAME.test(name);
+
 export const isYearName = (name) => nameWords(name).at(-1) === "year";
 
 /** A number for the screen. IDs and years get no thousands separators, and tiny values aren't cut to 0. */
@@ -100,6 +111,7 @@ export function toDate(v) {
 function utc(year, month, day) {
   let y = Number(year);
   if (String(year).length === 2) y += y >= 70 ? 1900 : 2000;
+  if (y < 100) return null; // Date.UTC would turn year 24 into 1924.
   const m = /^\d+$/.test(month) ? Number(month) - 1 : MONTHS.indexOf(month.slice(0, 3).toLowerCase());
   const date = new Date(Date.UTC(y, m, Number(day)));
   // Date.UTC rolls Feb 31 over to March, so check nothing moved.
@@ -116,16 +128,27 @@ const SPLIT_DATE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?=$|[T ,])/;
 
 /**
  * Whether a column writes 31/12/2024 or 12/31/2024. One cell can't tell, so this looks at them all.
- * Returns null unless most cells look like that; otherwise { order: "day" | "month", isGuess }.
+ * Returns null unless most cells look like that; otherwise one of
+ *   { order: "day" | "month", isGuess }   isGuess: every cell fits both orders
+ *   { conflict: [a, b], count }           a can only be day first, b only month first
+ *   { unclear: example, couldBe }         not enough to call the column dates
  */
-export function findDateOrder(values) {
+export function findDateOrder(values, column = "") {
   const parts = values.map((v) => SPLIT_DATE.exec(String(v).trim())).filter(Boolean);
-  if (!parts.length || parts.length <= values.length * 0.7) return null;
-  const dayFirst = parts.some((m) => Number(m[1]) > 12);
-  const monthFirst = parts.some((m) => Number(m[3]) > 12);
-  if (dayFirst !== monthFirst) return { order: dayFirst ? "day" : "month", isGuess: false };
-  // Dots are a European habit; otherwise assume the US order.
-  return { order: parts[0][2] === "." ? "day" : "month", isGuess: true };
+  if (!parts.length || parts.length <= values.length * MOST) return null;
+  const dotted = parts.find((m) => m[2] !== "/");
+  if (dotted) {
+    // Versions (1.1.10) and part codes (10-1-20) look like this too, so every one must be a real date.
+    const isDate = (m) => (m[4].length === 2 || (m[4] >= 1800 && m[4] < 2200)) && (toIsoDate(m.input, "day") ?? toIsoDate(m.input, "month"));
+    if (!parts.every(isDate)) return null;
+    const hasShortYear = parts.some((m) => m[2] !== "/" && m[4].length === 2);
+    if (hasShortYear && !(isDateName(column) && parts.length === values.length)) return { unclear: dotted.input, couldBe: "a date or a code" };
+  }
+  const dayFirst = parts.find((m) => m[1] > 12 && m[3] <= 12);
+  const monthFirst = parts.find((m) => m[3] > 12 && m[1] <= 12);
+  if (dayFirst && monthFirst) return { conflict: [dayFirst.input, monthFirst.input], count: parts.length };
+  if (dayFirst || monthFirst) return { order: dayFirst ? "day" : "month", isGuess: false };
+  return dotted ? { unclear: dotted.input, couldBe: "day first or month first" } : { order: "month", isGuess: true };
 }
 
 /** Rewrites a day-first, dotted or dashed date as 2024-12-31, keeping any time. Null if it isn't one. */
@@ -154,7 +177,9 @@ export function comparable(v) {
 /** Two values are equal (SQL "=" and JOIN) when these match. Null for a missing value. */
 export function equalityKey(v) {
   const c = comparable(v);
-  return c && `${c.kind}:${c.value}${hasLeadingZero(v) ? ` ${v.trim()}` : ""}`;
+  if (!c) return null;
+  const mark = c.kind === 0 && marker(v);
+  return `${c.kind}:${c.value}${mark ? ` ${mark}` : ""}`;
 }
 
 const collator = new Intl.Collator("en");

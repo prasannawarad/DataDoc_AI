@@ -52,7 +52,7 @@ describe("WHERE", () => {
 
 describe("SELECT", () => {
   it("keeps the result shape", () => {
-    expect(run("SELECT id, amount total FROM data LIMIT 1;")).toEqual({
+    expect(run("SELECT id, amount total FROM data LIMIT 1;")).toMatchObject({
       columns: ["id", "total"],
       rows: [{ id: "1", total: "10" }],
     });
@@ -71,7 +71,7 @@ describe("SELECT", () => {
     expect(run("SELECT id, id FROM data LIMIT 1").columns).toEqual(["id", "id_2"]);
   });
   it("returns columns for an empty result", () => {
-    expect(run("SELECT * FROM data WHERE id = 99")).toEqual({ rows: [], columns });
+    expect(run("SELECT * FROM data WHERE id = 99")).toMatchObject({ rows: [], columns });
   });
 });
 

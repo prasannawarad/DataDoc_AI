@@ -14,7 +14,7 @@ const FIX_NOTES = {
 };
 
 // These queries list values with a count, not rows.
-const VIEW_LABELS = { type_mismatch: "Show values", inconsistent_categories: "Show values", high_cardinality: "Show counts" };
+const VIEW_LABELS = { type_mismatch: "Show values", inconsistent_categories: "Show values", mixed_date_order: "Show values", high_cardinality: "Show counts" };
 const VIEW_NOTES = { short_rows: "Rows where the last column is blank. That includes the short rows, and any row where it was simply left empty." };
 
 function ScoreRing({ score }) {

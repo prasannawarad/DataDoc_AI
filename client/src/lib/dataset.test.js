@@ -81,7 +81,7 @@ describe("dates", () => {
   it("keeps the time, and reads dots and dashes", () => {
     expect(load("t\n25/12/2024 14:30\n01/02/2024 09:00").rows.map((r) => r.t)).toEqual(["2024-12-25 14:30", "2024-02-01 09:00"]);
     expect(load("t\n25.12.2024\n01.02.2024").rows[1].t).toBe("2024-02-01");
-    expect(load("t\n25-12-24\n01-02-24").columnTypes.t).toBe("date");
+    expect(load("due date\n25-12-24\n01-02-24").columnTypes["due date"]).toBe("date");
   });
   it("says when it had to assume month first", () => {
     const d = load("t\n01/02/2024\n03/04/2024");

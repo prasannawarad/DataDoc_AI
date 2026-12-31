@@ -7,9 +7,8 @@
  * min and max are set for dates and for numbers that measure something; topValues ([{ value, count }], up
  * to 5) for the rest.
  */
-import { comparable, compareForSort, currencyOf, hasLeadingZero, isIdName, isMissing, isYearName, rowKey, toDate, toNumber } from "./values.js";
+import { comparable, compareForSort, currencyOf, hasLeadingZero, isIdName, isMissing, isMoneyName, isYearName, rowKey, toDate, toNumber } from "./values.js";
 
-const MONEY_NAME = /(^|[_\s-])(price|cost|amount|revenue|sales|salary|income|profit|fee|tax|budget|spend|payment|usd|eur|gbp|inr)([_\s-]|$)/i;
 const MAX_CATEGORIES = 50;
 
 export function profileColumns(rows, columns, columnTypes, dateOrders = {}) {
@@ -81,14 +80,14 @@ function findRole({ column, type, distinctCount, min, max }, values, isUnique, r
     return role("primary_key", `Every row has its own value${copies}, so it can identify a row.`);
   }
   if (hasIdName) return role("identifier", "Named like a code, but values repeat or are missing. It may link to another table.");
-  if (values.some(hasLeadingZero)) return role("identifier", "Codes with zeros in front, so they are kept as text.");
+  if (type === "string" && values.some(hasLeadingZero)) return role("identifier", "Codes with zeros in front, so they are kept as text.");
 
   if (type === "number") {
     if (isYearName(column) && isWholeNumbers) return role("categorical", "Years: useful for grouping, not for adding up.");
     const currencies = [...new Set(values.map(currencyOf).filter(Boolean))];
     if (currencies.length > 1) return role("currency", `Amounts in more than one currency (${currencies.join(", ")}). A total would mix them.`);
     if (currencies.length) return role("currency", `Amounts with a ${currencies[0]} sign.`);
-    return MONEY_NAME.test(column)
+    return isMoneyName(column)
       ? role("currency", "Numbers in a column named like money.")
       : role("measure", "Numbers you can add up or average.");
   }

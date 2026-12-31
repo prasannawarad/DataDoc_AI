@@ -4,7 +4,7 @@
  * and doubled quotes ("" means one quote).
  */
 
-const DELIMITERS = [",", ";", "\t", "|"];
+const DELIMITERS = ["\t", ";", "|", ","]; // The comma is last: it also turns up inside text and numbers, so it loses a tie.
 const SAMPLE_ROWS = 20;
 const MAX_EXTRA_COLUMNS = 10;
 
@@ -69,9 +69,10 @@ function nameColumns(headers) {
   });
 }
 
-/** The delimiter that splits the most sampled rows into as many cells as the header has. Commas win a tie. */
+/** The delimiter that splits the most sampled rows into as many cells as the header has, and any others that do so just as well. */
 function findDelimiter(text) {
   let best = { delimiter: ",", share: 0 };
+  let alsoFits = [];
   for (const delimiter of DELIMITERS) {
     let rows;
     try {
@@ -81,17 +82,24 @@ function findDelimiter(text) {
     }
     const width = rows[0]?.cells.length ?? 0;
     const share = width > 1 ? rows.filter((r) => r.cells.length === width).length / rows.length : 0;
-    if (share > best.share) best = { delimiter, share };
+    if (share > best.share) {
+      best = { delimiter, share };
+      alsoFits = [];
+    } else if (share && share === best.share) alsoFits.push(delimiter);
   }
-  return best.delimiter;
+  return { delimiter: best.delimiter, alsoFits };
 }
 
-/** Returns { columns, rows, delimiter, extraColumns, longLines, shortLines }. The last two hold file line numbers. */
-export function parseCSV(rawText) {
+/**
+ * Returns { columns, rows, delimiter, alsoFits, extraColumns, longLines, shortLines }. The last two hold file
+ * line numbers. Pass a delimiter to overrule the file's own and the search.
+ */
+export function parseCSV(rawText, chosenDelimiter) {
   const text = rawText.replace(/^\uFEFF/, "");
   const named = /^sep=(.)\r?\n/i.exec(text); // Excel writes this line to name the delimiter.
   const body = named ? text.slice(named[0].length) : text;
-  const delimiter = named ? named[1] : findDelimiter(body);
+  const given = chosenDelimiter ?? named?.[1];
+  const { delimiter, alsoFits } = given ? { delimiter: given, alsoFits: [] } : findDelimiter(body);
 
   const [first, ...lines] = readRows(body, delimiter);
   if (!lines.length) throw new Error("CSV must have at least a header and one data row.");
@@ -115,5 +123,5 @@ export function parseCSV(rawText) {
   }
   const columns = nameColumns([...headers, ...Array.from({ length: extraCount }, (_, i) => `extra_${i + 1}`)]);
   const rows = lines.map(({ cells }) => Object.fromEntries(columns.map((c, i) => [c, cells[i] ?? ""])));
-  return { columns, rows, delimiter, extraColumns: columns.slice(width), longLines, shortLines };
+  return { columns, rows, delimiter, alsoFits, extraColumns: columns.slice(width), longLines, shortLines };
 }

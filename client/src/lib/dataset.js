@@ -4,9 +4,10 @@ import { inferColumnTypes } from "./schemaInference.js";
 import { runQualityChecks } from "./dataQuality.js";
 import { profileColumns } from "./columnProfile.js";
 import { isReserved } from "./sqlParser.js";
+import { readNumberStyles } from "./numberStyle.js";
 import { findDateOrder, isMissing, toIsoDate } from "./values.js";
 
-const DELIMITER_NAMES = { ";": "semicolons", "\t": "tabs", "|": "pipes (|)" };
+export const DELIMITER_NAMES = { ",": "commas", ";": "semicolons", "\t": "tabs", "|": "pipes (|)" };
 
 /** Decodes a CSV file. Returns { text, notes }, or throws if the file isn't text. */
 export function readCsvText(buffer) {
@@ -33,60 +34,56 @@ export function readCsvText(buffer) {
   }
 }
 
-export function buildDataset(text, fileName, tableName = "data", readNotes = []) {
-  const { columns, rows, delimiter, ...shape } = parseCSV(text);
+/** options.delimiter overrules the one the parser would choose. */
+export function buildDataset(text, fileName, tableName = "data", readNotes = [], options = {}) {
+  const { columns, rows, delimiter, alsoFits, ...shape } = parseCSV(text, options.delimiter);
+  const nameOf = (mark) => DELIMITER_NAMES[mark] ?? `"${mark}"`;
   const notes = [...readNotes];
-  if (delimiter !== ",") notes.push(`Cells are separated by ${DELIMITER_NAMES[delimiter] ?? `"${delimiter}"`}, not commas.`);
-  if (delimiter !== ",") notes.push(...readDecimalCommas(rows, columns));
-  const dateOrders = readDates(rows, columns, notes);
+  if (delimiter !== ",") notes.push(`Cells are separated by ${nameOf(delimiter)}, not commas.`);
+  if (alsoFits.length) notes.push(`Splitting on ${alsoFits.map(nameOf).join(" or ")} would fit too. If the columns look wrong, change "Split by".`);
+  readNumberStyles(rows, columns, delimiter, notes);
+  const { dateOrders, mixedDates } = readDates(rows, columns, notes);
 
   const columnTypes = inferColumnTypes(rows, columns);
+  for (const { column } of mixedDates) columnTypes[column] = "string"; // Half of its dates would be read wrongly.
   const columnProfile = profileColumns(rows, columns, columnTypes, dateOrders);
   return {
     name: tableName,
     fileName,
+    delimiter,
     notes, // How the file was read, whenever that involved a choice.
     rows,
     columns,
     columnTypes,
-    qualityReport: runQualityChecks(rows, columns, columnTypes, shape),
+    qualityReport: runQualityChecks(rows, columns, columnTypes, { ...shape, mixedDates }),
     columnProfile,
   };
 }
 
-const EU_NUMBER = /^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/;
-const MUST_BE_DECIMAL = /,(\d{1,2}|\d{4,})$|\.\d{3},/; // "1,125" alone could be a thousand; "2,5" can't.
-
-/** "1.234,50" -> "1234.50" in columns that clearly write decimals with a comma. */
-function readDecimalCommas(rows, columns) {
-  const changed = columns.filter((column) => {
-    const values = rows.map((r) => r[column]).filter((v) => !isMissing(v));
-    if (!values.some((v) => MUST_BE_DECIMAL.test(v)) || !values.every((v) => EU_NUMBER.test(v))) return false;
-    for (const row of rows) row[column] = row[column].replace(/\./g, "").replace(",", ".");
-    return true;
-  });
-  return changed.length ? [`${list(changed)}: numbers with a decimal comma (2,5) are shown with a point (2.5).`] : [];
-}
-
-/** SQL dates need one order, so day-first, dotted and dashed columns are rewritten as 2024-12-31. */
+/**
+ * SQL dates need one order, so day-first, dotted and dashed columns are rewritten as 2024-12-31. Only when
+ * the column proves its order: a guess is noted, and the cells stay as they are.
+ */
 function readDates(rows, columns, notes) {
-  const orders = {};
+  const dateOrders = {};
+  const mixedDates = [];
   for (const column of columns) {
-    const found = findDateOrder(rows.map((r) => r[column]).filter((v) => !isMissing(v)));
+    const found = findDateOrder(rows.map((r) => r[column]).filter((v) => !isMissing(v)), column);
     if (!found) continue;
-    orders[column] = found;
-    const isPlainUs = found.order === "month" && !rows.some((r) => /^\s*\d+[.-]/.test(r[column]));
-    if (isPlainUs) {
-      if (found.isGuess) notes.push(`${list([column])}: 03/04/2024 could be March or April. It is read as month first (March 4).`);
+    if (found.conflict) mixedDates.push({ column, ...found });
+    if (found.unclear) notes.push(`"${column}": ${found.unclear} could be ${found.couldBe}, so it is kept as text.`);
+    if (!found.order) continue;
+    dateOrders[column] = found;
+    if (found.isGuess) {
+      notes.push(`"${column}": 03/04/2024 could be March or April. It is read as month first (March 4).`);
       continue;
     }
+    if (found.order === "month" && !rows.some((r) => /^\s*\d+[.-]/.test(r[column]))) continue; // Already readable.
     for (const row of rows) row[column] = toIsoDate(row[column], found.order) ?? row[column];
-    notes.push(`${list([column])}: dates are ${found.isGuess ? "assumed to be" : "written"} ${found.order} first, and shown as year-month-day.`);
+    notes.push(`"${column}": dates are written ${found.order} first, and shown as year-month-day.`);
   }
-  return orders;
+  return { dateOrders, mixedDates };
 }
-
-const list = (columns) => columns.map((c) => `"${c}"`).join(", ");
 
 /** "My customers (1).csv" -> "my_customers_1": a table name that needs no quotes in SQL. */
 export function tableNameFromFile(fileName) {

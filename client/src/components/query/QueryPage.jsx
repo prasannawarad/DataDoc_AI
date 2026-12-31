@@ -88,7 +88,7 @@ export function QueryPage() {
                 />
               )}
 
-              <ResultsTable columns={activeQuery.result.columns} rows={activeQuery.result.rows} />
+              <ResultsTable {...activeQuery.result} />
               <RefinementChips />
             </div>
           )}

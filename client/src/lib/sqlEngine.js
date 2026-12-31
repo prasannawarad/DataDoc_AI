@@ -8,7 +8,7 @@
  *   neither true nor false, so the row is left out.
  * - Anything the engine can't do throws a clear error. It never guesses.
  */
-import { compareForSort, comparable, equalityKey, hasLeadingZero, isMissing, rowKey, tidy, toDate, toNumber } from "./values.js";
+import { compareForSort, comparable, currencyOf, equalityKey, hasLeadingZero, isMissing, rowKey, tidy, toDate, toNumber } from "./values.js";
 import { exprToSql, mapExpr, parseSql, someExpr } from "./sqlParser.js";
 
 const MAX_JOINED_ROWS = 1_000_000;
@@ -18,7 +18,8 @@ const MAX_JOINED_ROWS = 1_000_000;
  * @param {Array<string>} columns  its column names
  * @param {string} query           one SELECT statement
  * @param {{ tables?: Object<string, {rows, columns}> }} [options] more tables, by name
- * @returns {{ rows: Array<Object>, columns: Array<string> }}
+ * @returns {{ rows: Array<Object>, columns: Array<string>, sourceColumns: Object<string, string> }}
+ *   sourceColumns says which column a result column (or its MIN or MAX) comes from, so MAX(year) AS y still shows as a year
  */
 export function executeQuery(rows, columns, query, { tables = {} } = {}) {
   const q = parseSql(query);
@@ -88,6 +89,7 @@ export function executeQuery(rows, columns, query, { tables = {} } = {}) {
   return {
     columns: output,
     rows: result.map(({ values }) => Object.fromEntries(output.map((name, i) => [name, values[i]]))),
+    sourceColumns: Object.fromEntries(items.map(({ expr }, i) => [output[i], sourceColumn(expr)]).filter(([, source]) => source)),
   };
 }
 
@@ -176,6 +178,11 @@ function defaultName(expr, source, text) {
   if (expr.t === "col") return expr.name;
   if (expr.t !== "agg" || (expr.arg && expr.arg.t !== "col")) return text ?? exprToSql(source);
   return `${expr.fn.toLowerCase()}_${expr.distinct ? "distinct_" : ""}${expr.arg ? expr.arg.name : "*"}`;
+}
+
+function sourceColumn(expr) {
+  const inner = expr.t === "agg" && ["MIN", "MAX"].includes(expr.fn) ? expr.arg : expr;
+  return inner?.t === "col" ? inner.name : null;
 }
 
 const signature = (expr) => JSON.stringify(expr);
@@ -323,10 +330,10 @@ function compare(op, left, right) {
   let a = comparable(left);
   let b = comparable(right);
   if (!a || !b) return null;
-  // "007" and "7" are different codes, though 007 = 7 holds for a real number.
-  if ((op === "=" || op === "!=") && (hasLeadingZero(left) || hasLeadingZero(right)) && typeof left === typeof right) {
-    return (equalityKey(left) === equalityKey(right)) === (op === "=");
-  }
+  const areTexts = typeof left === "string" && typeof right === "string";
+  // "007" isn't "7" and "$5" isn't "€5", though both equal the bare numbers 7 and 5.
+  if (areTexts && (op === "=" || op === "!=")) return (equalityKey(left) === equalityKey(right)) === (op === "=");
+  if (areTexts && a.kind === 0 && b.kind === 0 && currencyOf(left) && currencyOf(right) && currencyOf(left) !== currencyOf(right)) return null;
   if (op === "=" || op === "!=") return (a.kind === b.kind && a.value === b.value) === (op === "=");
   if (a.kind !== b.kind) {
     if (a.kind === 0 || b.kind === 0) return null; // "N/A" is neither above nor below 100.
@@ -408,7 +415,10 @@ function aggregate({ fn, distinct }, all) {
   if (fn === "AVG") return numbers.length ? finite(sum(numbers) / numbers.length) : null;
 
   // MIN and MAX also work on dates and text, unless the values are mostly numbers.
-  const candidates = numbers.length * 2 >= values.length ? numbers : values;
+  // Codes such as "00501" are compared by value but returned as written.
+  const isMostlyNumbers = numbers.length * 2 >= values.length;
+  let candidates = isMostlyNumbers ? numbers : values;
+  if (isMostlyNumbers && values.some(hasLeadingZero)) candidates = values.filter((v) => toNumber(v) !== null);
   const direction = fn === "MIN" ? 1 : -1;
   let best = null;
   for (const value of candidates) {
