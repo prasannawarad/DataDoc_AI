@@ -41,7 +41,7 @@ export function InsightsPage() {
     <div className="legacy">
       <div className="dd-page-header dd-page-header--split">
         <div>
-          <h1 className="dd-page-title">Insights</h1>
+          <h1 className="dd-page-title">Summary</h1>
           <p className="dd-page-desc">Quality results, plus a written summary from AI if you ask for one</p>
         </div>
         <button
@@ -55,7 +55,7 @@ export function InsightsPage() {
 
       {!insightsLoading && (
         <AiNotice message={aiError}>
-          The quality results below don&apos;t need AI, and neither does <Link to={ROUTES.QUERY}>SQL on the Query page</Link>.
+          The quality results below don&apos;t need AI, and neither does <Link to={ROUTES.QUERY}>SQL in Ask</Link>.
         </AiNotice>
       )}
 

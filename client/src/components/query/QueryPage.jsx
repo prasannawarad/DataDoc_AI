@@ -23,7 +23,7 @@ export function QueryPage() {
   return (
     <div className="legacy">
       <div className="dd-page-header">
-        <h1 className="dd-page-title">Query</h1>
+        <h1 className="dd-page-title">Ask</h1>
         <p className="dd-page-desc">Use SQL or plain English. Queries only read your data, never change it.</p>
       </div>
 

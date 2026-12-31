@@ -25,8 +25,8 @@ export function TopBar() {
         <nav className="tabs" aria-label="Pages">
           {TABS.map(({ to, label }) => (
             <NavLink key={to} to={to} className="tab">
-              {label}
-              {to === ROUTES.EXPLORE && problems > 0 && <span className="tab-count">{problems}</span>}
+              {label}{" "}
+              {to === ROUTES.EXPLORE && problems > 0 && <span className="tab-count">{problems}<span className="sr"> found</span></span>}
             </NavLink>
           ))}
         </nav>

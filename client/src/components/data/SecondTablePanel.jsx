@@ -104,7 +104,7 @@ export function SecondTablePanel({ onRunQuery }) {
             </ul>
           ) : (
             <p className="dd-join-columns">
-              No columns share enough values to suggest a join. You can still write one yourself on the Query page.
+              No columns share enough values to suggest a join. You can still write one yourself in Ask.
             </p>
           )}
         </>

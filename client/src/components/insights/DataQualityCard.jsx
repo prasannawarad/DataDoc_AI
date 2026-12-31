@@ -28,7 +28,7 @@ export function DataQualityCard({ qualityReport }) {
         </p>
       ))}
       <p className="dd-dq-foot">
-        Checked in your browser, without AI. <Link to={ROUTES.EXPLORE}>See the rows and fixes in Explore</Link>
+        Checked in your browser, without AI. <Link to={ROUTES.EXPLORE}>See the rows and cleaned results in Problems</Link>
       </p>
     </div>
   );
