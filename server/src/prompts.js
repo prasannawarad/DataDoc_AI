@@ -1,6 +1,6 @@
 /**
- * Builds every Gemini prompt from structured input. The browser can't send a prompt of its own, so
- * this API is no use as a free general-purpose Gemini proxy. That protects the quota; it is not a login.
+ * Builds every Gemini prompt from structured input. The browser can't send a prompt of its own, which
+ * limits misuse of this API as a general Gemini proxy. That protects the quota; it is not a login.
  * No dependencies, because the Netlify function bundles this file too.
  */
 
@@ -25,8 +25,9 @@ function describeTable(table) {
     const type = ["number", "date", "string"].includes(c.type) ? c.type : "string";
     return `  - ${cut(c.name, MAX.name)} (${type}, ${count(c.uniqueCount)} unique values, e.g.: ${samples.join(", ")})`;
   });
-  const left = table.columns.length - columns.length;
-  return `Table: ${cut(table.name, MAX.name)} with ${count(table.rowCount)} rows and ${table.columns.length} columns:\n${columns.join("\n")}${left > 0 ? `\n  - and ${left} more` : ""}`;
+  const total = Math.max(count(table.columnCount), table.columns.length); // The browser leaves out the rest of a wide table.
+  const left = total - columns.length;
+  return `Table: ${cut(table.name, MAX.name)} with ${count(table.rowCount)} rows and ${total} columns:\n${columns.join("\n")}${left > 0 ? `\n  - and ${left} more` : ""}`;
 }
 
 /** The rules describe exactly what client/src/lib/sqlParser.js accepts. Change them together. */
