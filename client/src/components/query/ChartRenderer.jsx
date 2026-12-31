@@ -1,83 +1,101 @@
-import { useEffect, useRef } from "react";
-import Plotly from "plotly.js-dist-min";
+import { useEffect, useRef, useState } from "react";
+import { loadPlotly } from "../../lib/plotly.js";
+import { isMissing, showValue, toNumber } from "../../lib/values.js";
 import { PIE_COLORS } from "../../styles/theme.js";
 
-/**
- * Plotly chart — same layout/traces as original PlotlyChart (proper hook component).
- */
+const GREEN = "#06D6A0";
+const MONO = "JetBrains Mono, monospace";
+const MAX_SLICES = 12;
+
+// All of these are in plotly.js-basic, a build a quarter of the size of the full one.
+const TRACES = {
+  bar: (x, y) => ({ x, y, type: "bar", marker: { color: GREEN, opacity: 0.85 } }),
+  line: (x, y) => ({ x, y, type: "scatter", mode: "lines+markers", line: { color: GREEN, width: 2.5 }, marker: { size: 5, color: GREEN } }),
+  scatter: (x, y) => ({ x, y, type: "scatter", mode: "markers", marker: { color: GREEN, size: 8, opacity: 0.7 } }),
+  pie: (x, y) => ({
+    labels: x.slice(0, MAX_SLICES),
+    values: y.slice(0, MAX_SLICES),
+    type: "pie",
+    hole: 0.4,
+    marker: { colors: PIE_COLORS },
+    textfont: { size: 11, color: "#E2E8F0" },
+  }),
+};
+
+/** Plotly turns <b>, <a href> and &amp; in any text into markup, so data must be escaped. */
+const plain = (text) => showValue(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+export function buildChart({ rows }, chartType, { x_column, y_column, title }) {
+  const x = rows.map((r) => (isMissing(r[x_column]) ? "(blank)" : typeof r[x_column] === "string" ? plain(r[x_column]) : r[x_column]));
+  const y = rows.map((r) => toNumber(r[y_column]));
+  const axis = { gridcolor: "#1E293B", linecolor: "#334155", automargin: true };
+  const layout = {
+    title: { text: plain(title || ""), font: { family: MONO, size: 14, color: "#CBD5E1" } },
+    paper_bgcolor: "transparent",
+    plot_bgcolor: "transparent",
+    font: { family: MONO, color: "#94A3B8", size: 11 },
+    margin: { t: 40, r: 20, b: 30, l: 50 },
+    xaxis: { ...axis, tickangle: x.length > 10 ? -45 : "auto" },
+    yaxis: axis,
+    showlegend: chartType === "pie",
+    legend: { font: { size: 10, color: "#94A3B8" } },
+    height: 340,
+  };
+  return [[TRACES[chartType](x, y)], layout, { responsive: true, displayModeBar: false }];
+}
+
+/** Draws nothing if the chart type is "table" or its columns aren't in the data. */
 export function ChartRenderer({ data, chartType, config }) {
   const chartRef = useRef(null);
+  const [status, setStatus] = useState("loading");
+  const [attempt, setAttempt] = useState(0);
+  const { x_column, y_column, title } = config ?? {};
+  const canDraw = Object.hasOwn(TRACES, chartType) && data.rows.length > 0 && data.columns.includes(x_column) && data.columns.includes(y_column);
 
   useEffect(() => {
-    if (!chartRef.current || !data.rows.length) return;
-
-    const xCol = config?.x_column || data.columns[0];
-    const yCol = config?.y_column || data.columns[1] || data.columns[0];
-    const xVals = data.rows.map((r) => r[xCol]);
-    const yVals = data.rows.map((r) => Number(r[yCol]) || 0);
-
-    const layout = {
-      title: {
-        text: config?.title || "",
-        font: { family: "JetBrains Mono, monospace", size: 14, color: "#CBD5E1" },
-      },
-      paper_bgcolor: "transparent",
-      plot_bgcolor: "transparent",
-      font: { family: "JetBrains Mono, monospace", color: "#94A3B8", size: 11 },
-      margin: { t: 40, r: 20, b: 60, l: 60 },
-      xaxis: { gridcolor: "#1E293B", linecolor: "#334155", tickangle: xVals.length > 10 ? -45 : 0 },
-      yaxis: { gridcolor: "#1E293B", linecolor: "#334155" },
-      showlegend: false,
-      height: 340,
-    };
-
-    let traces = [];
-    switch (chartType) {
-      case "bar":
-        traces = [{ x: xVals, y: yVals, type: "bar", marker: { color: "#06D6A0", opacity: 0.85, line: { width: 0 } } }];
-        break;
-      case "line":
-        traces = [{
-          x: xVals,
-          y: yVals,
-          type: "scatter",
-          mode: "lines+markers",
-          line: { color: "#06D6A0", width: 2.5 },
-          marker: { size: 5, color: "#06D6A0" },
-        }];
-        break;
-      case "pie":
-        traces = [{
-          labels: xVals.slice(0, 12),
-          values: yVals.slice(0, 12),
-          type: "pie",
-          hole: 0.4,
-          marker: { colors: PIE_COLORS },
-          textfont: { size: 11, color: "#E2E8F0" },
-        }];
-        layout.showlegend = true;
-        layout.legend = { font: { size: 10, color: "#94A3B8" } };
-        break;
-      case "scatter":
-        traces = [{
-          x: xVals,
-          y: yVals,
-          type: "scatter",
-          mode: "markers",
-          marker: { color: "#06D6A0", size: 8, opacity: 0.7 },
-        }];
-        break;
-      default:
-        return;
-    }
-
-    Plotly.newPlot(chartRef.current, traces, layout, { responsive: true, displayModeBar: false });
-
+    if (!canDraw) return;
+    const host = chartRef.current;
+    let stopped = false;
+    let plotly;
+    loadPlotly()
+      .then((loaded) => {
+        if (stopped) return;
+        plotly = loaded;
+        setStatus("ready");
+        return plotly.newPlot(host, ...buildChart(data, chartType, { x_column, y_column, title }));
+      })
+      .catch(() => !stopped && setStatus("failed"));
     return () => {
-      if (chartRef.current) Plotly.purge(chartRef.current);
+      stopped = true;
+      plotly?.purge(host);
     };
-  }, [data, chartType, config]);
+  }, [canDraw, data, chartType, x_column, y_column, title, attempt]);
 
-  if (chartType === "table" || !config?.x_column) return null;
-  return <div ref={chartRef} className="dd-chart-host" />;
+  if (!canDraw) return null;
+  return (
+    <div className="dd-card dd-chart-card">
+      {status !== "ready" && (
+        <div className="dd-chart-status" role="status">
+          {status === "loading" ? (
+            "Loading the chart..."
+          ) : (
+            <>
+              The chart couldn&apos;t load. The table has the same numbers.
+              <button
+                type="button"
+                className="dd-link-btn"
+                onClick={() => {
+                  setStatus("loading");
+                  setAttempt((n) => n + 1);
+                }}
+              >
+                Try again
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      <div ref={chartRef} className="dd-chart-host" role="img" aria-label={`${chartType} chart: ${title || `${y_column} by ${x_column}`}`} />
+    </div>
+  );
 }

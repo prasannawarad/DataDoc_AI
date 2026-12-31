@@ -1,202 +1,137 @@
-import React, { useState } from 'react';
+import { useState } from "react";
 
-const SEV = {
-  high:   { label: 'High',   icon: '🚨', color: 'var(--color-error)',   bg: 'var(--color-error-highlight)'   },
-  medium: { label: 'Medium', icon: '⚠️', color: 'var(--color-warning)', bg: 'var(--color-warning-highlight)' },
-  low:    { label: 'Low',    icon: 'ℹ️', color: 'var(--color-text-muted)', bg: 'var(--color-surface-offset)' }
+const SEVERITIES = ["high", "medium", "low"];
+const LABELS = { high: "High", medium: "Medium", low: "Low" };
+
+// What "Show fix" really returns for each kind of issue. No query changes the data.
+const FIX_NOTES = {
+  missing: "Your data without the rows where this is blank. The file itself isn't changed.",
+  duplicates: "Your data with each repeated row kept once. The file itself isn't changed.",
+  type_mismatch: "Your data without the rows that hold text here. The file itself isn't changed.",
+  outlier: "Your data without the outliers. Check them first: an unusual value can be right. The file itself isn't changed.",
+  inconsistent_categories: "Row counts once case and spaces are ignored. The file itself isn't changed.",
+  high_cardinality: "The most repeated values. There may be nothing to fix.",
 };
 
+// These queries list values with a count, not rows.
+const VIEW_LABELS = { type_mismatch: "Show values", inconsistent_categories: "Show values", mixed_date_order: "Show values", high_cardinality: "Show counts" };
+const VIEW_NOTES = { short_rows: "Rows where the last column is blank. That includes the short rows, and any row where it was simply left empty." };
+
 function ScoreRing({ score }) {
-  const R = 28, C = 2 * Math.PI * R;
-  const fill = (score / 100) * C;
-  const color = score >= 80 ? 'var(--color-success)' : score >= 50 ? 'var(--color-warning)' : 'var(--color-error)';
+  const radius = 28;
+  const around = 2 * Math.PI * radius;
+  const fill = (score / 100) * around;
+  const color = score >= 80 ? "var(--accent)" : score >= 50 ? "var(--warn)" : "var(--danger)";
   return (
-    <div style={{ position: 'relative', width: 72, height: 72, flexShrink: 0 }}>
-      <svg width="72" height="72" viewBox="0 0 72 72" style={{ transform: 'rotate(-90deg)' }}>
-        <circle cx="36" cy="36" r={R} fill="none" stroke="var(--color-border)" strokeWidth="5" />
-        <circle cx="36" cy="36" r={R} fill="none" stroke={color} strokeWidth="5"
-          strokeDasharray={`${fill} ${C - fill}`} strokeLinecap="round"
-          style={{ transition: 'stroke-dasharray 0.6s ease' }} />
+    <span className="dd-ring" style={{ color }}>
+      <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
+        <circle cx="36" cy="36" r={radius} fill="none" stroke="var(--border2)" strokeWidth="5" />
+        <circle
+          cx="36"
+          cy="36"
+          r={radius}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="5"
+          strokeDasharray={`${fill} ${around - fill}`}
+          strokeLinecap="round"
+        />
       </svg>
-      <span style={{
-        position: 'absolute', top: '50%', left: '50%',
-        transform: 'translate(-50%,-50%)',
-        fontSize: 'var(--text-sm)', fontWeight: 700, color
-      }}>{score}</span>
-    </div>
+      <span className="dd-ring-score">{score}</span>
+    </span>
   );
 }
 
-function IssueCard({ issue, onFix, onView }) {
-  const s = SEV[issue.severity];
-  const [showSQL, setShowSQL] = useState(false);
-  const impactRows = Number.isFinite(issue?.affectedRows) ? issue.affectedRows : null;
-  const impactPct =
-    typeof issue?.affectedPercentage === "string" || typeof issue?.affectedPercentage === "number"
-      ? String(issue.affectedPercentage)
-      : null;
+function IssueCard({ issue, onRunQuery }) {
   return (
-    <div style={{
-      background: 'var(--color-surface)', border: `1px solid ${s.color}33`,
-      borderRadius: 'var(--radius-md)', padding: 'var(--space-3) var(--space-4)',
-      display: 'flex', flexDirection: 'column', gap: 'var(--space-2)'
-    }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-3)' }}>
-        {/* Severity badge */}
-        <span style={{
-          fontSize: 'var(--text-xs)', fontWeight: 600, padding: '2px 8px',
-          borderRadius: 'var(--radius-full)', background: s.bg, color: s.color,
-          whiteSpace: 'nowrap', flexShrink: 0, marginTop: 2
-        }}>{s.icon} {s.label}</span>
-
-        {/* Label + note */}
-        <div style={{ flex: 1 }}>
-          <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', margin: '0 0 4px' }}>
-            <span style={{ color: 'var(--color-text)' }}>{issue.column}</span>
-            <span style={{ opacity: 0.5 }}> · </span>
-            <span style={{ color: 'var(--color-text)' }}>{issue.issue}</span>
-          </p>
-          <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text)', margin: 0, lineHeight: 1.4 }}>
-            {issue.description}
-          </p>
-          {(impactRows !== null || impactPct !== null) && (
-            <div className="issue-impact">
-              📊 Impact: {impactRows ?? "—"} rows ({impactPct ?? "—"}%)
-            </div>
-          )}
-        </div>
-
-        {/* Action buttons */}
-        <div style={{ display: 'flex', gap: 'var(--space-2)', flexShrink: 0 }}>
-          <button onClick={() => setShowSQL(v => !v)} style={{
-            fontSize: 'var(--text-xs)', padding: '4px 10px',
-            borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)',
-            background: 'var(--color-surface-offset)', color: 'var(--color-text-muted)', cursor: 'pointer'
-          }}>
-            {showSQL ? 'Hide SQL' : 'View SQL'}
-          </button>
-          <button onClick={() => onFix(issue)} style={{
-            fontSize: 'var(--text-xs)', padding: '4px 10px', borderRadius: 'var(--radius-sm)',
-            border: 'none', background: s.color, color: '#fff', cursor: 'pointer', fontWeight: 600
-          }}>
-            Fix this →
-          </button>
-        </div>
+    <li className={`dd-issue dd-sev--${issue.severity}`}>
+      <span className="dd-sev-badge">{LABELS[issue.severity]}</span>
+      <div className="dd-issue-text">
+        <p>{issue.description}</p>
+        {issue.issue === "missing" && <p className="issue-impact">{issue.affectedRows.toLocaleString()} rows</p>}
       </div>
-
-      {/* Expandable SQL preview */}
-      {showSQL && (
-        <pre style={{
-          margin: 0, padding: 'var(--space-3)', borderRadius: 'var(--radius-sm)',
-          background: 'var(--color-surface-offset)', fontSize: 'var(--text-xs)',
-          color: 'var(--color-text)', overflowX: 'auto', whiteSpace: 'pre-wrap',
-          borderLeft: `3px solid ${s.color}`
-        }}>
-          {issue.sql}
-        </pre>
-      )}
-    </div>
+      <div className="dd-issue-actions">
+        <button
+          type="button"
+          className="dd-btn-quiet"
+          onClick={() => onRunQuery(issue.viewSql, { question: `Problem: ${issue.description}`, explanation: VIEW_NOTES[issue.issue] })}
+        >
+          {VIEW_LABELS[issue.issue] ?? "Show rows"}
+        </button>
+        {issue.sql !== issue.viewSql && (
+          <button
+            type="button"
+            className="dd-btn-quiet dd-btn-quiet--accent"
+            onClick={() => onRunQuery(issue.sql, { question: `Fix: ${issue.description}`, explanation: FIX_NOTES[issue.issue] })}
+          >
+            {issue.issue === "high_cardinality" ? "Show top values" : "Show fix"}
+          </button>
+        )}
+      </div>
+    </li>
   );
 }
 
 /**
- * DataQualityHub
- * Props:
- *   qualityReport  — result of runQualityChecks() from dataQuality.js
- *   onRunQuery(sql, label?) — callback to push a query into the query engine
+ * Lists the problems runQualityChecks() found.
+ * onRunQuery(sql, { question, explanation }) runs a query and opens its result.
  */
 export default function DataQualityHub({ qualityReport, onRunQuery }) {
   const [expanded, setExpanded] = useState(true);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState("all");
 
-  if (!qualityReport || !qualityReport.issues) {
-    return <div>No data quality report available</div>;
-  }
+  if (!qualityReport) return null;
+  const { issues, score, summary } = qualityReport;
 
-  if (!qualityReport?.issues?.length) {
+  if (!issues.length) {
     return (
-      <div style={{
-        background: 'var(--color-surface)', border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-lg)', padding: 'var(--space-8)', textAlign: 'center'
-      }}>
-        <p style={{ fontSize: '2rem', margin: '0 0 var(--space-2)' }}>✅</p>
-        <p style={{ fontWeight: 700, color: 'var(--color-text)', margin: '0 0 var(--space-1)' }}>No issues detected</p>
-        <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)', margin: 0 }}>
-          Dataset looks clean and ready to query.
-        </p>
-      </div>
+      <section className="dd-card">
+        <h2 className="dd-card-title">Data quality</h2>
+        <p>No problems found. The checks cover blanks, duplicates, outliers, text in number columns, mixed spellings and rows that don't fit the header.</p>
+      </section>
     );
   }
 
-  const { issues, score, summary } = qualityReport;
-  const filtered = filter === 'all' ? issues : issues.filter(i => i.severity === filter);
-
-  const chips = [
-    { key: 'all',    label: `All (${summary.total})` },
-    { key: 'high',   label: `🚨 High (${summary.high})` },
-    { key: 'medium', label: `⚠️ Medium (${summary.medium})` },
-    { key: 'low',    label: `ℹ️ Low (${summary.low})` }
-  ];
+  const shown = filter === "all" ? issues : issues.filter((i) => i.severity === filter);
 
   return (
-    <div style={{
-      background: 'var(--color-surface)', border: '1px solid var(--color-border)',
-      borderRadius: 'var(--radius-lg)', overflow: 'hidden'
-    }}>
-      {/* ── Header (click to collapse) ── */}
-      <div onClick={() => setExpanded(e => !e)} style={{
-        padding: 'var(--space-4) var(--space-5)', cursor: 'pointer',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        background: 'var(--color-surface-2)',
-        borderBottom: expanded ? '1px solid var(--color-border)' : 'none'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+    <section className="dd-card dd-hub">
+      <h2>
+        <button type="button" className="dd-hub-head" aria-expanded={expanded} onClick={() => setExpanded((e) => !e)}>
           <ScoreRing score={score} />
-          <div>
-            <p style={{ margin: 0, fontWeight: 700, fontSize: 'var(--text-base)', color: 'var(--color-text)' }}>
-              Data Quality Report
-            </p>
-            <p style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-              {summary.total} issue{summary.total !== 1 ? 's' : ''} —
-              <span style={{ color: 'var(--color-error)' }}> {summary.high} high</span> ·
-              <span style={{ color: 'var(--color-warning)' }}> {summary.medium} medium</span> ·
-              <span> {summary.low} low</span>
-            </p>
-          </div>
-        </div>
-        <span style={{ color: 'var(--color-text-muted)' }}>{expanded ? '▲' : '▼'}</span>
-      </div>
+          <span className="dd-hub-titles">
+            <span className="dd-card-title">Data quality</span>
+            <span className="dd-hub-sub">
+              {summary.total} issue{summary.total === 1 ? "" : "s"} found, score {score} of 100
+            </span>
+          </span>
+          <span aria-hidden="true">{expanded ? "▲" : "▼"}</span>
+        </button>
+      </h2>
 
-      {/* ── Body ── */}
       {expanded && (
-        <div style={{ padding: 'var(--space-4) var(--space-5)', display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-          {/* Filter chips */}
-          <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-            {chips.map(({ key, label }) => (
-              <button key={key} onClick={() => setFilter(key)} style={{
-                fontSize: 'var(--text-xs)', padding: '4px 12px',
-                borderRadius: 'var(--radius-full)', cursor: 'pointer',
-                border: '1px solid var(--color-border)',
-                background: filter === key ? 'var(--color-primary)' : 'var(--color-surface-offset)',
-                color: filter === key ? '#fff' : 'var(--color-text-muted)',
-                fontWeight: filter === key ? 600 : 400
-              }}>{label}</button>
+        <div className="dd-hub-body">
+          <p className="dd-hub-note">The buttons run a query and open its result. Your data is never changed.</p>
+          <div className="dd-chips" role="group" aria-label="Filter by severity">
+            {["all", ...SEVERITIES.filter((s) => summary[s])].map((key) => (
+              <button
+                key={key}
+                type="button"
+                className="dd-suggest-chip"
+                aria-pressed={filter === key}
+                onClick={() => setFilter(key)}
+              >
+                {key === "all" ? `All (${summary.total})` : `${LABELS[key]} (${summary[key]})`}
+              </button>
             ))}
           </div>
-
-          {/* Issue cards */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-            {filtered.map((issue, i) => (
-              <IssueCard
-                key={issue.id || i}
-                issue={issue}
-                onFix={iss => onRunQuery?.(iss.sql)}
-                onView={query => onRunQuery?.(query)}
-              />
+          <ul className="dd-issues">
+            {shown.map((issue) => (
+              <IssueCard key={issue.id} issue={issue} onRunQuery={onRunQuery} />
             ))}
-          </div>
+          </ul>
         </div>
       )}
-    </div>
+    </section>
   );
 }

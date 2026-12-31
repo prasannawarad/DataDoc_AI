@@ -10,3 +10,6 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 20.18.0
+      # Render puts one proxy in front. Without this, all visitors share one rate limit.
+      - key: TRUST_PROXY
+        value: 1

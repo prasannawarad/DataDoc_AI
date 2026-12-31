@@ -1,11 +1,75 @@
 /**
  * dataQuality.js — DataDoc AI Data Quality Engine
  * Detects: missing values, duplicates, type mismatches,
- * numeric outliers (z-score), high-cardinality, inconsistent categories.
+ * numeric outliers (z-score), high-cardinality, inconsistent categories, rows that don't fit the header, mixed date orders and stray leading zeros.
+ *
+ * Each issue carries two queries that run in sqlEngine.js:
+ *   viewQuery shows the problem; fixQuery returns the data without it (or, where no
+ *   automatic fix is safe, the summary you need to decide).
  *
  * Usage: import { runQualityChecks } from '../lib/dataQuality';
  *        const report = runQualityChecks(data, columns, columnTypes);
  */
+import { hasLeadingZero, isIdName, isMissing, isYearName, rowKey, toNumber } from "./values.js";
+import { quoteIdent } from "./sqlParser.js";
+
+const percent = (count, total) => parseFloat(((count / total) * 100).toFixed(1));
+
+/** Issues parseCSV() found in the file itself. There is no safe automatic fix: only the owner knows which cell moved. */
+export function detectRowShape({ longLines = [], shortLines = [], extraColumns = [] }, data, columns) {
+  const issue = (type, lines, severity, text, viewQuery, note) => {
+    if (!lines.length) return null;
+    const shown = lines.slice(0, 10).join(', ') + (lines.length > 10 ? ', ...' : '');
+    const [rows, have] = lines.length === 1 ? ['row', 'has'] : ['rows', 'have'];
+    const label = `${lines.length} ${rows} ${have} ${text} than the header (line${lines.length === 1 ? '' : 's'} ${shown})`;
+    return { type, rowCount: lines.length, pct: percent(lines.length, data.length), severity, label, viewQuery, note };
+  };
+  const last = columns.filter(c => !extraColumns.includes(c)).at(-1);
+  return [
+    issue('extra_cells', longLines, 'high', 'more cells',
+      `SELECT * FROM data WHERE ${extraColumns.map(c => `${quoteIdent(c)} IS NOT NULL`).join(' OR ')}`,
+      'Often a value with a separator in it that should be in quotes. The extra cells are kept in new columns'),
+    issue('short_rows', shortLines, percent(shortLines.length, data.length) >= 5 ? 'medium' : 'low', 'fewer cells',
+      `SELECT * FROM data WHERE ${quoteIdent(last)} IS NULL`,
+      'The cells missing at the end are left blank')
+  ].filter(Boolean);
+}
+
+/** Columns findDateOrder() found both orders in. Only the owner can say which is meant, so nothing is converted. */
+export function detectMixedDates(mixedDates, total) {
+  return mixedDates.map(({ column, conflict, count }) => {
+    const name = quoteIdent(column);
+    return {
+      type: 'mixed_date_order',
+      column,
+      rowCount: count,
+      pct: percent(count, total),
+      severity: 'high',
+      label: `"${column}" mixes day-first and month-first dates (${conflict[0]} and ${conflict[1]})`,
+      viewQuery: `SELECT ${name}, COUNT(*) AS row_count FROM data GROUP BY ${name} ORDER BY COUNT(*) DESC`,
+      note: 'Left as written and treated as text, because 03/04/2024 could be either'
+    };
+  });
+}
+
+/** A zero in front in a number column. In a column of codes it would be right, and the column would be text. */
+export function detectLeadingZeros(data, columnTypes) {
+  return Object.keys(columnTypes).filter(c => columnTypes[c] === 'number').map(col => {
+    const found = data.map(r => r[col]).filter(hasLeadingZero);
+    if (!found.length) return null;
+    const name = quoteIdent(col);
+    return {
+      type: 'leading_zero',
+      column: col,
+      rowCount: found.length,
+      pct: percent(found.length, data.length),
+      severity: 'low',
+      label: `${found.length} number${found.length === 1 ? '' : 's'} in "${col}" with a zero in front (e.g. "${found[0].trim()}")`,
+      viewQuery: `SELECT * FROM data WHERE TYPEOF(${name}) = 'number' AND TRIM(${name}) LIKE '0_%' AND ${name} NOT LIKE '%.%' AND ${name} NOT LIKE '%e%'`,
+      note: 'It may be a typo, or a code among the numbers'
+    };
+  }).filter(Boolean);
+}
 
 export function detectMissing(data, columns) {
   const total = data.length;
@@ -13,14 +77,11 @@ export function detectMissing(data, columns) {
 
   return columns
     .map(col => {
-      const missingCount = data.filter(row => {
-        const v = row[col];
-        return v === null || v === undefined || v === '' ||
-               (typeof v === 'string' && v.trim().toLowerCase() === 'null');
-      }).length;
+      const missingCount = data.filter(row => isMissing(row[col])).length;
       if (missingCount === 0) return null;
 
-      const pct = parseFloat(((missingCount / total) * 100).toFixed(1));
+      const pct = percent(missingCount, total);
+      const name = quoteIdent(col);
       return {
         type: 'missing',
         column: col,
@@ -28,31 +89,28 @@ export function detectMissing(data, columns) {
         pct,
         severity: pct >= 20 ? 'high' : pct >= 5 ? 'medium' : 'low',
         label: `${pct}% missing in "${col}"`,
-        fixQuery: `SELECT * FROM data WHERE ${col} IS NOT NULL`,
-        viewQuery: `SELECT COUNT(*) as missing_count FROM data WHERE ${col} IS NULL`
+        fixQuery: `SELECT * FROM data WHERE ${name} IS NOT NULL`,
+        viewQuery: `SELECT * FROM data WHERE ${name} IS NULL`
       };
     })
     .filter(Boolean);
 }
 
-export function detectDuplicates(data) {
+export function detectDuplicates(data, columns) {
   if (!data.length) return null;
-  const seen = new Map();
-  let dupCount = 0;
-  data.forEach(row => {
-    const key = JSON.stringify(row);
-    seen.has(key) ? dupCount++ : seen.set(key, true);
-  });
+  const unique = new Set(data.map(row => rowKey(columns.map(c => row[c]))));
+  const dupCount = data.length - unique.size;
   if (!dupCount) return null;
-  const pct = parseFloat(((dupCount / data.length) * 100).toFixed(1));
+  const pct = percent(dupCount, data.length);
+  const names = columns.map(quoteIdent).join(', ');
   return {
     type: 'duplicates',
     duplicateCount: dupCount,
     pct,
     severity: pct >= 10 ? 'high' : pct >= 2 ? 'medium' : 'low',
-    label: `${dupCount} duplicate rows (${pct}%)`,
+    label: `${dupCount} duplicate row${dupCount === 1 ? '' : 's'} (${pct}%)`,
     fixQuery: `SELECT DISTINCT * FROM data`,
-    viewQuery: `SELECT *, COUNT(*) AS occurrences FROM data GROUP BY * HAVING COUNT(*) > 1`
+    viewQuery: `SELECT ${names}, COUNT(*) AS occurrences FROM data GROUP BY ${names} HAVING COUNT(*) > 1 ORDER BY COUNT(*) DESC`
   };
 }
 
@@ -61,12 +119,11 @@ export function detectTypeIssues(data, columnTypes) {
   return Object.entries(columnTypes)
     .filter(([, t]) => t === 'number')
     .map(([col]) => {
-      const bad = data
-        .map(r => r[col])
-        .filter(v => v !== null && v !== undefined && v !== '' && isNaN(Number(v)));
+      const bad = data.map(r => r[col]).filter(v => !isMissing(v) && toNumber(v) === null);
       if (!bad.length) return null;
-      const pct = parseFloat(((bad.length / data.length) * 100).toFixed(1));
+      const pct = percent(bad.length, data.length);
       const examples = [...new Set(bad)].slice(0, 3).join('", "');
+      const name = quoteIdent(col);
       return {
         type: 'type_mismatch',
         column: col,
@@ -74,8 +131,8 @@ export function detectTypeIssues(data, columnTypes) {
         pct,
         severity: pct >= 10 ? 'high' : pct >= 2 ? 'medium' : 'low',
         label: `Type mismatch in "${col}" — ${bad.length} non-numeric values (e.g. "${examples}")`,
-        fixQuery: `SELECT * FROM data WHERE TYPEOF(${col}) = 'text'`,
-        viewQuery: `SELECT ${col}, COUNT(*) as count FROM data GROUP BY ${col} ORDER BY count DESC LIMIT 20`
+        fixQuery: `SELECT * FROM data WHERE TYPEOF(${name}) <> 'text'`,
+        viewQuery: `SELECT ${name}, COUNT(*) AS row_count FROM data WHERE TYPEOF(${name}) = 'text' GROUP BY ${name} ORDER BY COUNT(*) DESC`
       };
     })
     .filter(Boolean);
@@ -85,15 +142,17 @@ export function detectOutliers(data, numericColumns) {
   if (!data.length || !numericColumns.length) return [];
   return numericColumns
     .map(col => {
-      const vals = data.map(r => parseFloat(r[col])).filter(v => !isNaN(v));
+      const vals = data.map(r => toNumber(r[col])).filter(v => v !== null);
       if (vals.length < 10) return null;
       const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
       const std = Math.sqrt(vals.map(v => (v - mean) ** 2).reduce((a, b) => a + b, 0) / vals.length);
       if (std === 0) return null;
-      const outliers = vals.filter(v => Math.abs((v - mean) / std) > 3);
+      // Count with the same rounded limits the SQL uses, so the two always agree.
+      const [low, high] = [mean - 3 * std, mean + 3 * std].map(v => Number(v.toPrecision(8)));
+      const outliers = vals.filter(v => v < low || v > high);
       if (!outliers.length) return null;
-      const pct = parseFloat(((outliers.length / vals.length) * 100).toFixed(1));
-      const threshold = (3 * std).toFixed(2);
+      const pct = percent(outliers.length, vals.length);
+      const name = quoteIdent(col);
       return {
         type: 'outlier',
         column: col,
@@ -103,8 +162,9 @@ export function detectOutliers(data, numericColumns) {
         std: parseFloat(std.toFixed(2)),
         severity: pct >= 5 ? 'high' : pct >= 1 ? 'medium' : 'low',
         label: `${outliers.length} outliers in "${col}" (|z-score| > 3)`,
-        fixQuery: `SELECT * FROM data WHERE ABS(${col} - ${mean.toFixed(2)}) <= ${threshold}`,
-        viewQuery: `SELECT MIN(${col}), MAX(${col}), AVG(${col}), COUNT(*) FROM data`
+        // Missing and text cells aren't outliers, so the fix leaves them in.
+        fixQuery: `SELECT * FROM data WHERE TYPEOF(${name}) <> 'number' OR ${name} BETWEEN ${low} AND ${high}`,
+        viewQuery: `SELECT * FROM data WHERE ${name} < ${low} OR ${name} > ${high} ORDER BY ${name} DESC`
       };
     })
     .filter(Boolean);
@@ -114,9 +174,13 @@ export function detectHighCardinality(data, stringColumns) {
   if (!data.length || !stringColumns.length) return [];
   return stringColumns
     .map(col => {
-      const unique = new Set(data.map(r => r[col])).size;
-      const pct = parseFloat(((unique / data.length) * 100).toFixed(1));
+      const unique = new Set(data.map(r => r[col]).filter(v => !isMissing(v))).size;
+      const pct = percent(unique, data.length);
       if (pct < 80 || unique < 20) return null;
+      // An ID is meant to be different in every row, so that is no problem.
+      const isId = isIdName(col) || (unique === data.length && data.every(r => !/\s/.test(r[col].trim())));
+      if (isId) return null;
+      const name = quoteIdent(col);
       return {
         type: 'high_cardinality',
         column: col,
@@ -124,9 +188,9 @@ export function detectHighCardinality(data, stringColumns) {
         pct,
         severity: pct > 95 ? 'medium' : 'low',
         label: `High cardinality in "${col}" — ${unique} unique values (${pct}%)`,
-        viewQuery: `SELECT ${col}, COUNT(*) AS count FROM data GROUP BY ${col} ORDER BY count DESC LIMIT 20`,
-        fixQuery: `SELECT ${col}, COUNT(*) AS count FROM data GROUP BY ${col} ORDER BY count DESC LIMIT 20`,
-        note: 'May be a free-text or ID column — verify before using in GROUP BY'
+        viewQuery: `SELECT COUNT(*) AS total_rows, COUNT(DISTINCT ${name}) AS unique_values FROM data`,
+        fixQuery: `SELECT ${name}, COUNT(*) AS row_count FROM data GROUP BY ${name} ORDER BY COUNT(*) DESC LIMIT 20`,
+        note: 'Grouping by it gives almost one group per row'
       };
     })
     .filter(Boolean);
@@ -135,27 +199,28 @@ export function detectHighCardinality(data, stringColumns) {
 export function detectInconsistentCategories(data, stringColumns) {
   if (!data.length || !stringColumns.length) return [];
   return stringColumns.flatMap(col => {
-    const unique = new Set(data.map(r => r[col])).size;
-    if (unique > 100) return [];
+    const spellings = new Set(data.map(r => r[col]).filter(v => !isMissing(v)));
+    if (spellings.size > 100) return [];
     const normalized = new Map();
-    data.forEach(r => {
-      const raw = String(r[col] || '');
-      const key = raw.trim().toLowerCase();
-      if (!normalized.has(key)) normalized.set(key, new Set());
-      normalized.get(key).add(raw);
+    spellings.forEach(raw => {
+      const key = String(raw).trim().toLowerCase();
+      if (!normalized.has(key)) normalized.set(key, []);
+      normalized.get(key).push(raw);
     });
-    const inconsistent = [...normalized.values()].filter(s => s.size > 1);
+    const inconsistent = [...normalized.values()].filter(s => s.length > 1);
     if (!inconsistent.length) return [];
-    const example = [...inconsistent[0]].slice(0, 2).map(v => `"${v}"`).join(' vs ');
+    const example = inconsistent[0].slice(0, 2).map(v => `"${v}"`).join(' vs ');
+    const name = quoteIdent(col);
+    const clean = `LOWER(TRIM(${name}))`;
     return [{
       type: 'inconsistent_categories',
       column: col,
       groups: inconsistent.length,
       severity: 'medium',
       label: `Inconsistent casing/spacing in "${col}" — e.g., ${example}`,
-      fixQuery: `SELECT TRIM(LOWER(${col})) AS ${col}_clean, COUNT(*) FROM data GROUP BY ${col}_clean`,
-      viewQuery: `SELECT ${col}, COUNT(*) AS count FROM data GROUP BY ${col} ORDER BY count DESC`,
-      note: 'Use TRIM(LOWER(...)) to normalize before aggregating'
+      fixQuery: `SELECT ${clean} AS ${quoteIdent(`${col}_clean`)}, COUNT(*) AS row_count FROM data GROUP BY ${clean} ORDER BY COUNT(*) DESC`,
+      viewQuery: `SELECT ${name}, COUNT(*) AS row_count FROM data GROUP BY ${name} ORDER BY ${clean}`,
+      note: 'Use LOWER(TRIM(...)) to normalize before aggregating'
     }];
   });
 }
@@ -165,8 +230,9 @@ export function detectInconsistentCategories(data, stringColumns) {
  * @param {Array<Object>} data       - parsed CSV rows
  * @param {Array<string>} columns    - column names
  * @param {Object}        columnTypes - { col: 'number'|'string'|'date' }
+ * @param {Object}        shape      - longLines, shortLines and extraColumns from parseCSV(), mixedDates from dataset.js
  */
-export function runQualityChecks(data, columns, columnTypes) {
+export function runQualityChecks(data, columns, columnTypes, shape = {}) {
   if (!data?.length) {
     return {
       issues: [],
@@ -176,13 +242,17 @@ export function runQualityChecks(data, columns, columnTypes) {
   }
 
   const totalRows = data.length;
-  const numeric = columns.filter(c => columnTypes[c] === 'number');
+  const numeric = columns.filter(c => columnTypes[c] === 'number' && !isIdName(c) && !isYearName(c));
   const strings = columns.filter(c => columnTypes[c] === 'string');
 
   const all = [
-    ...detectMissing(data, columns),
-    detectDuplicates(data),
+    ...detectRowShape(shape, data, columns),
+    // Extra columns are blank for every normal row, which is no second problem.
+    ...detectMissing(data, columns.filter(c => !shape.extraColumns?.includes(c))),
+    ...detectMixedDates(shape.mixedDates ?? [], totalRows),
+    detectDuplicates(data, columns),
     ...detectTypeIssues(data, columnTypes),
+    ...detectLeadingZeros(data, columnTypes),
     ...detectOutliers(data, numeric),
     ...detectHighCardinality(data, strings),
     ...detectInconsistentCategories(data, strings)
@@ -196,6 +266,7 @@ export function runQualityChecks(data, columns, columnTypes) {
 
   const getAffectedRows = (issue) => {
     if (!issue || typeof issue !== "object") return 0;
+    if (Number.isFinite(issue.rowCount)) return issue.rowCount;
     if (Number.isFinite(issue.missingCount)) return issue.missingCount;
     if (Number.isFinite(issue.duplicateCount)) return issue.duplicateCount;
     if (Number.isFinite(issue.badValueCount)) return issue.badValueCount;
@@ -217,7 +288,8 @@ export function runQualityChecks(data, columns, columnTypes) {
     const id = `${issue}:${column}:${idx}`;
     const affectedRows = getAffectedRows(i);
     const affectedPercentage = ((affectedRows / totalRows) * 100).toFixed(1);
-    return { id, column, issue, severity, description, sql, affectedRows, affectedPercentage };
+    const viewSql = String(i.viewQuery || sql);
+    return { id, column, issue, severity, description, sql, viewSql, pct: i.pct, affectedRows, affectedPercentage };
   });
 
   const summary = {

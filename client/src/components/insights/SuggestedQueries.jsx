@@ -10,7 +10,7 @@ export function SuggestedQueries({ queries }) {
 
   return (
     <div className="dd-card">
-      <h3 className="dd-card-title">Suggested Questions</h3>
+      <h2 className="dd-card-title">Suggested Questions</h2>
       <div className="dd-suggested-wrap">
         {queries.map((q, i) => (
           <button

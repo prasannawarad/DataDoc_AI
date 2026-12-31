@@ -1,118 +1,62 @@
 import { useCallback } from "react";
 
+const TIMEOUT_MS = 60_000;
+
+/** A failure whose message is written for the user. */
+export class AiError extends Error {}
+
+const NOT_SET_UP = "AI isn't set up on this site.";
+const UNREADABLE = "The AI's answer couldn't be read. Try again, or word it differently.";
+
 function buildApiUrl(path) {
-  const base = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
-  if (!base) return path;
-  if (path.startsWith("http")) return path;
-  return `${base}${path}`;
+  return (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "") + path;
 }
 
-function safeParseGeminiJson(responseText) {
+function parseJsonAnswer(text) {
+  const inside = text.match(/\{[\s\S]*\}/); // The AI sometimes wraps its JSON in ``` or a sentence.
   try {
-    const cleaned = responseText
-      .replace(/```json/g, "")
-      .replace(/```/g, "")
-      .trim();
-    return JSON.parse(cleaned);
+    return JSON.parse(inside[0]);
   } catch {
-    const match = responseText.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
-    if (match) {
-      try {
-        return JSON.parse(match[1]);
-      } catch {
-        // fall through
-      }
-    }
-    console.error("JSON parse failed, returning raw text");
-    return { text: responseText };
+    throw new AiError(UNREADABLE);
   }
 }
 
-async function proxyGenerate(path, prompt, temperature) {
-  const url = buildApiUrl(path);
+/** Null if it isn't JSON: without a proxy, a static host answers with the app's own HTML page. */
+function readJson(text) {
   try {
-    const res = await fetch(url, {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** The only place that talks to the AI, always through the proxy. Failures become an AiError. */
+async function askProxy(path, payload, signal) {
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  let res;
+  let body;
+  try {
+    res = await fetch(buildApiUrl(path), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt, temperature }),
+      body: JSON.stringify(payload),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data.error || data.message || `Request failed (${res.status})`);
-    }
-    return data.text || "";
-  } catch (err) {
-    if (err instanceof Error && err.message.includes("Failed to fetch")) {
-      throw new Error(
-        "Couldn't reach the AI. Check your connection and try again."
-      );
-    }
-    throw err;
+    body = readJson(await res.text());
+  } catch {
+    throw new AiError(timeout.aborted ? "The AI took too long to answer." : "The AI can't be reached right now.");
   }
+  if (res.status === 429) throw new AiError("The AI's free limit is used up for now. Wait a minute, or come back tomorrow.");
+  if (res.ok && body?.text) return parseJsonAnswer(body.text);
+  if (res.ok && body) throw new AiError("The AI sent back an empty answer. Try again.");
+  if (/not configured/i.test(body?.error)) throw new AiError(NOT_SET_UP);
+  if (body?.error) throw new AiError(body.error);
+  if (res.status >= 500) throw new AiError("The AI can't be reached right now.");
+  throw new AiError(NOT_SET_UP);
 }
 
-/**
- * Gemini access: proxy-only mode via Express server.
- */
 export function useGemini() {
-  const callGemini = useCallback(
-    async (prompt, temp = 0.3) => proxyGenerate("/api/query", prompt, temp),
-    []
-  );
-
-  const callGeminiJson = useCallback(async (prompt, temp = 0.3) => {
-    const responseText = await proxyGenerate("/api/query", prompt, temp);
-    return safeParseGeminiJson(responseText);
-  }, []);
-
-  const callGeminiInsightsJson = useCallback(
-    async (prompt, temp = 0.5, externalSignal = null) => {
-      const url = buildApiUrl("/api/insights");
-
-      let localController = null;
-      let localTimeout = null;
-      let signal = externalSignal;
-
-      if (!signal) {
-        localController = new AbortController();
-        localTimeout = setTimeout(() => localController.abort(), 30_000);
-        signal = localController.signal;
-      }
-
-      try {
-        const res = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt, temperature: temp }),
-          signal,
-        });
-
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(
-            data.error || data.message || `Insights request failed (${res.status})`
-          );
-        }
-
-        if (data.text) {
-          return safeParseGeminiJson(data.text);
-        }
-
-        return data;
-      } finally {
-        if (localTimeout) clearTimeout(localTimeout);
-      }
-    },
-    []
-  );
-
-  const callGeminiInsights = useCallback(
-    async (prompt, temp = 0.5, signal = null) => {
-      const data = await callGeminiInsightsJson(prompt, temp, signal);
-      return data?.text || "";
-    },
-    [callGeminiInsightsJson]
-  );
-
-  return { callGemini, callGeminiJson, callGeminiInsights, callGeminiInsightsJson };
+  const callGeminiJson = useCallback((payload) => askProxy("/api/query", payload), []);
+  const callGeminiInsightsJson = useCallback((payload, signal) => askProxy("/api/insights", payload, signal), []);
+  return { callGeminiJson, callGeminiInsightsJson };
 }

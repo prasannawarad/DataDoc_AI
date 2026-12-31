@@ -1,67 +1,56 @@
-import { useRef, useCallback } from "react";
+import { useRef, useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { parseCSV } from "../lib/csvParser.js";
-import { inferColumnTypes, generateSchemaDescription } from "../lib/schemaInference.js";
-import { runQualityChecks } from "../lib/dataQuality.js";
+import { openCsv } from "../lib/openCsv.js";
 import { ROUTES } from "../constants.js";
 
-/**
- * File upload + CSV parse + schema inference (original handleFileUpload / handleDrop).
- */
-export function useCsvParser({
-  setContext,
-  onError,
-}) {
+/** Upload or drop of the main CSV. onDataset receives everything buildDataset() works out. */
+export function useCsvParser({ onDataset, onError }) {
   const fileInputRef = useRef(null);
   const navigate = useNavigate();
+  const [readingFile, setReadingFile] = useState(null); // { name, size } while a file is being read.
+  const latestRead = useRef(0); // Only the newest file counts, however long an older one takes.
+
+  const cancelRead = useCallback(() => {
+    latestRead.current++;
+    setReadingFile(null);
+  }, []);
+
+  const readFile = useCallback(
+    async (file, options) => {
+      const read = ++latestRead.current;
+      setReadingFile({ name: file.name, size: file.size });
+      onError("");
+      try {
+        const dataset = await openCsv(file, "data", options);
+        if (read !== latestRead.current) return;
+        onDataset(dataset);
+        navigate(ROUTES.EXPLORE);
+      } catch (err) {
+        if (read === latestRead.current) onError(err.message);
+      } finally {
+        if (read === latestRead.current) setReadingFile(null);
+      }
+    },
+    [navigate, onDataset, onError]
+  );
 
   const handleFileUpload = useCallback(
     (e) => {
       const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const text = ev.target.result;
-          const { columns, rows } = parseCSV(text);
-          const columnTypes = inferColumnTypes(rows, columns); // { col: 'number'|'string'|'date' }
-          const schemaDesc = generateSchemaDescription(columns, columnTypes, rows);
-          const qualityReport = runQualityChecks(rows, columns, columnTypes);
-          console.log("QUALITY REPORT GENERATED:", qualityReport);
-
-          setContext((prev) => ({
-            ...prev,
-            csvData: rows,
-            columns,
-            columnTypes,
-            schemaDesc,
-            qualityReport,
-            fileName: file.name,
-          }));
-          navigate(ROUTES.EXPLORE);
-        } catch (err) {
-          onError?.("Failed to parse CSV: " + err.message);
-        }
-      };
-      reader.readAsText(file);
+      if (file) readFile(file);
+      e.target.value = ""; // So choosing the same file again still counts as a change.
     },
-    [navigate, setContext, onError]
+    [readFile]
   );
 
   const handleDrop = useCallback(
     (e) => {
       e.preventDefault();
       const file = e.dataTransfer.files?.[0];
-      if (file && file.name.endsWith(".csv")) {
-        const input = fileInputRef.current;
-        const dt = new DataTransfer();
-        dt.items.add(file);
-        input.files = dt.files;
-        handleFileUpload({ target: { files: dt.files } });
-      }
+      if (file) readFile(file);
     },
-    [handleFileUpload]
+    [readFile]
   );
 
-  return { fileInputRef, handleFileUpload, handleDrop };
+  return { readFile, fileInputRef, handleFileUpload, handleDrop, readingFile, cancelRead };
 }

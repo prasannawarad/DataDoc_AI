@@ -1,101 +1,73 @@
-import { useEffect } from "react";
+import { Fragment } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { ROUTES } from "../../constants.js";
-import { SchemaCard } from "./SchemaCard.jsx";
-import { StatsGrid } from "./StatsGrid.jsx";
-import { PreviewChart } from "./PreviewChart.jsx";
+import { DataTable } from "../common/DataTable.jsx";
+import { ColumnProfileCards } from "./ColumnProfileCards.jsx";
 import DataQualityHub from "./DataQualityHub.jsx";
+import { FileNotes } from "./FileNotes.jsx";
+import { PreviewChart } from "./PreviewChart.jsx";
+import { SecondTablePanel } from "./SecondTablePanel.jsx";
+import { SplitBy } from "./SplitBy.jsx";
+import { StatsGrid } from "./StatsGrid.jsx";
+
+const PREVIEW_ROWS = 100;
 
 export function ExplorePage() {
-  const {
-    csvData,
-    columns,
-    columnTypes,
-    exploreChart,
-    setExploreChart,
-    clearCsvAndGoUpload,
-    qualityReport,
-  } =
-    useDataDoc();
-  console.log("QUALITY:", qualityReport);
+  const { csvData, columns, qualityReport, notes, file, delimiter, splitFileBy, readingFile, clearCsvAndGoUpload, runSql } = useDataDoc();
   const navigate = useNavigate();
-  const handleRunQuery = (sql) => {
-    navigate(ROUTES.QUERY, { state: { prefillSQL: sql } });
+
+  /** Runs the query and opens its result. If it fails, the error banner shows on this page. */
+  const runAndShow = (sql, details) => {
+    if (runSql(sql, details)) navigate(ROUTES.QUERY);
   };
-
-  useEffect(() => {
-    if (csvData && !exploreChart) {
-      const numericCols = columns.filter((c) => columnTypes[c] === "number");
-      const textCols = columns.filter((c) => columnTypes[c] === "string");
-      if (numericCols.length > 0 && textCols.length > 0) {
-        setExploreChart({
-          x_column: textCols[0],
-          y_column: numericCols[0],
-          title: `${numericCols[0]} by ${textCols[0]}`,
-        });
-      } else if (numericCols.length >= 2) {
-        setExploreChart({
-          x_column: numericCols[0],
-          y_column: numericCols[1],
-          title: `${numericCols[1]} vs ${numericCols[0]}`,
-        });
-      }
-    }
-  }, [csvData, columns, columnTypes, exploreChart, setExploreChart]);
-
-  if (!csvData) return null;
 
   return (
     <div className="dd-page-animate">
-      <div className="dd-page-header">
-        <h2 className="dd-page-title">Data Explorer</h2>
-        <p className="dd-page-desc">
-          {columns.length} columns · {csvData.length.toLocaleString()} rows
-        </p>
+      <div className="dd-page-header dd-page-header--split">
+        <div>
+          <h1 className="dd-page-title">Explore</h1>
+          <p className="dd-page-desc">
+            {columns.length} columns · {csvData.length.toLocaleString()} rows
+          </p>
+        </div>
         <button
           type="button"
+          className="dd-btn-quiet"
           onClick={() => {
             clearCsvAndGoUpload();
             navigate(ROUTES.UPLOAD);
           }}
-          className="dd-link-btn hover-lift"
         >
-          ← Upload different file
+          Open another file
         </button>
       </div>
 
-      <SchemaCard />
-      <StatsGrid />
-      <DataQualityHub qualityReport={qualityReport} onRunQuery={handleRunQuery} />
-      <PreviewChart />
-
-      <div className="dd-card">
-        <h3 className="dd-card-title">
-          Data Preview{" "}
-          <span className="dd-card-title-inline">(first 100 rows)</span>
-        </h3>
-        <div className="dd-table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr>
-                {columns.map((c) => (
-                  <th key={c}>{c}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {csvData.slice(0, 100).map((row, i) => (
-                <tr key={i}>
-                  {columns.map((c) => (
-                    <td key={c}>{String(row[c] || "").substring(0, 60)}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {file && (
+        <div className="dd-preview-controls">
+          <SplitBy delimiter={delimiter} onChange={splitFileBy} disabled={Boolean(readingFile)} />
+          <span role="status">{readingFile && "Reading the file again..."}</span>
         </div>
-      </div>
+      )}
+      <FileNotes notes={notes} />
+      {/* Another delimiter means other columns, so nothing below keeps its choices. */}
+      <Fragment key={delimiter}>
+        <DataQualityHub qualityReport={qualityReport} onRunQuery={runAndShow} />
+        <ColumnProfileCards />
+        <SecondTablePanel onRunQuery={runAndShow} />
+        <StatsGrid />
+        <PreviewChart />
+
+        <section className="dd-card">
+          <h2 className="dd-card-title">
+            Rows{" "}
+            <span className="dd-card-title-inline">
+              {csvData.length > PREVIEW_ROWS ? `first ${PREVIEW_ROWS} of ${csvData.length.toLocaleString()}` : csvData.length}
+            </span>
+          </h2>
+          <DataTable columns={columns} rows={csvData.slice(0, PREVIEW_ROWS)} label="Rows from your file" />
+        </section>
+      </Fragment>
     </div>
   );
 }

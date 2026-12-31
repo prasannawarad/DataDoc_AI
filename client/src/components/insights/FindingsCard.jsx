@@ -4,7 +4,7 @@ export function FindingsCard({ findings }) {
 
   return (
     <div className="dd-card">
-      <h3 className="dd-card-title">Key Findings</h3>
+      <h2 className="dd-card-title">Key Findings</h2>
       {findings.map((finding, i) => (
         <div key={i} className="dd-finding" style={{ borderLeft: "3px solid var(--accent)" }}>
           <p className="dd-finding-body">{finding}</p>

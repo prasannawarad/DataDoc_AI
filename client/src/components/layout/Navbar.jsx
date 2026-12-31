@@ -10,7 +10,7 @@ export function Navbar() {
   } = useDataDoc();
 
   return (
-    <nav className="dd-nav">
+    <header className="dd-nav">
       <div className="dd-nav-inner">
         <Link
           to={ROUTES.UPLOAD}
@@ -18,7 +18,7 @@ export function Navbar() {
           style={{ textDecoration: "none", color: "inherit" }}
         >
           <div className="dd-logo-box">
-            <span className="dd-logo-box-icon">◆</span>
+            <span className="dd-logo-box-icon" aria-hidden="true">◆</span>
           </div>
           <span className="dd-logo-text">
             DataDoc<span style={{ color: "var(--accent)" }}>AI</span>
@@ -26,7 +26,7 @@ export function Navbar() {
         </Link>
 
         {csvData && (
-          <div className="dd-nav-tabs">
+          <nav className="dd-nav-tabs" aria-label="Pages">
             {[
               { to: ROUTES.EXPLORE, label: "Explore", icon: "◫" },
               { to: ROUTES.QUERY, label: "Query", icon: "⌘" },
@@ -41,18 +41,18 @@ export function Navbar() {
                   borderBottom: isActive ? "2px solid var(--accent)" : "2px solid transparent",
                 })}
               >
-                <span className="dd-nav-tab-icon">{tab.icon}</span>
+                <span className="dd-nav-tab-icon" aria-hidden="true">{tab.icon}</span>
                 {tab.label}
               </NavLink>
             ))}
-          </div>
+          </nav>
         )}
 
         <div className="dd-nav-right">
           {fileName && (
             <div className="dd-file-chip">
-              <span className="dd-file-chip-icon">📄</span>
-              <span>{fileName}</span>
+              <span className="dd-file-chip-icon" aria-hidden="true">📄</span>
+              <span className="dd-file-chip-name" title={fileName}>{fileName}</span>
               <span className="dd-file-chip-meta">
                 {csvData ? `${csvData.length.toLocaleString()} rows` : ""}
               </span>
@@ -60,6 +60,6 @@ export function Navbar() {
           )}
         </div>
       </div>
-    </nav>
+    </header>
   );
 }

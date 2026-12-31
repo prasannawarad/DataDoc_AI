@@ -1,36 +1,24 @@
-export function ResultsTable({ columns, rows, titleRight = null }) {
+import { DataTable } from "../common/DataTable.jsx";
+
+export const MAX_ROWS_SHOWN = 100;
+
+export function ResultsTable({ columns, rows, sourceColumns }) {
+  const total = rows.length.toLocaleString();
+  const count =
+    rows.length > MAX_ROWS_SHOWN ? `first ${MAX_ROWS_SHOWN} of ${total} rows` : `${total} row${rows.length === 1 ? "" : "s"}`;
   return (
     <div className="dd-card">
-      <h3 className="dd-card-title">
+      <h2 className="dd-card-title">
         Results{" "}
-        {titleRight != null && (
-          <span className="dd-card-title-inline">({titleRight} rows)</span>
-        )}
-      </h3>
-      <div className="dd-table-scroll dd-table-scroll--results">
-        <table className="data-table">
-          <thead>
-            <tr>
-              {columns.map((c) => (
-                <th key={c}>{c}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.slice(0, 100).map((row, i) => (
-              <tr key={i}>
-                {columns.map((c) => (
-                  <td key={c}>
-                    {typeof row[c] === "number"
-                      ? row[c].toLocaleString()
-                      : String(row[c] || "")}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+        <span className="dd-card-title-inline" role="status">
+          ({count})
+        </span>
+      </h2>
+      {rows.length ? (
+        <DataTable columns={columns} rows={rows.slice(0, MAX_ROWS_SHOWN)} label="Query results" sourceColumns={sourceColumns} />
+      ) : (
+        <p className="dd-page-desc">The query ran, but no rows match.</p>
+      )}
     </div>
   );
 }
