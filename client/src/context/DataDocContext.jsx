@@ -30,6 +30,8 @@ const NO_DATA = {
   columnTypes: {},
   notes: [],
   fileName: "",
+  file: null, // The File, to read again. The sample has none.
+  delimiter: ",",
   qualityReport: null,
   columnProfile: [],
   isSample: false,
@@ -51,7 +53,7 @@ export function DataDocProvider({ children }) {
   const columnTypes = context.columnTypes;
   const fileName = context.fileName;
   const qualityReport = context.qualityReport;
-  const { columnProfile, isSample, notes } = context;
+  const { columnProfile, isSample, notes, file, delimiter } = context;
 
   const [insights, setInsights] = useState(null);
   const [insightsLoading, setInsightsLoading] = useState(false);
@@ -115,6 +117,8 @@ export function DataDocProvider({ children }) {
         columnTypes: dataset.columnTypes,
         notes: dataset.notes,
         fileName: dataset.fileName,
+        file: dataset.file ?? null,
+        delimiter: dataset.delimiter,
         qualityReport: dataset.qualityReport,
         columnProfile: dataset.columnProfile,
         isSample,
@@ -123,10 +127,12 @@ export function DataDocProvider({ children }) {
     [resetDataSession]
   );
 
-  const { fileInputRef, handleFileUpload, handleDrop, readingFile, cancelRead } = useCsvParser({
+  const { readFile, fileInputRef, handleFileUpload, handleDrop, readingFile, cancelRead } = useCsvParser({
     onDataset: openDataset,
     onError: setError,
   });
+
+  const splitFileBy = useCallback((mark) => readFile(file, { delimiter: mark }), [readFile, file]);
 
   const restoreSampleCustomers = useCallback(() => {
     replaceSecondTable(
@@ -168,9 +174,10 @@ export function DataDocProvider({ children }) {
   }, [csvData, columns, columnTypes, qualityReport, callGeminiInsightsJson, queryHistory]);
 
   const clearCsvAndGoUpload = useCallback(() => {
+    cancelRead();
     setContext(NO_DATA);
     resetDataSession();
-  }, [resetDataSession]);
+  }, [resetDataSession, cancelRead]);
 
   const activeQuery = useMemo(() => {
     if (activeQueryIdx === null || !queryHistory.length) return null;
@@ -188,6 +195,9 @@ export function DataDocProvider({ children }) {
     columnTypes,
     notes,
     fileName,
+    file,
+    delimiter,
+    splitFileBy,
 
     insights,
     setInsights,

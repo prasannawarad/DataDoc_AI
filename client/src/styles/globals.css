@@ -1604,3 +1604,10 @@ textarea.dd-input {
     transition-duration: 0.01ms !important;
   }
 }
+
+.dd-split-by {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}

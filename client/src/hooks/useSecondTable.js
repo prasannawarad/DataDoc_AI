@@ -16,15 +16,15 @@ export function useSecondTable({ csvData, columns, setError }) {
   }, []);
   const clearSecondTable = useCallback(() => replaceSecondTable(null), [replaceSecondTable]);
 
-  /** Takes a File. Resolves to the new table, or null after setting the error. */
+  /** Takes a File, and perhaps { delimiter }. Resolves to the new table, or null after setting the error. */
   const addSecondTable = useCallback(
-    async (file) => {
+    async (file, options) => {
       if (!file) return null;
       const read = ++latestRead.current;
       setError("");
       setReadingSecond(true);
       try {
-        const dataset = await openCsv(file, tableNameFromFile(file.name));
+        const dataset = await openCsv(file, tableNameFromFile(file.name), options);
         if (read !== latestRead.current) return null;
         setSecondTable(dataset);
         return dataset;

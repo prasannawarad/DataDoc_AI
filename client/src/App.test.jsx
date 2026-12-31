@@ -225,3 +225,22 @@ it("lists rows that don't fit the header, without offering a fix", async () => {
   expect(screen.getByText("(1 row)")).toBeTruthy();
   expect(screen.getByText("Dallas")).toBeTruthy();
 });
+
+it("a wrong delimiter can be changed on Explore, which reads the same file again", async () => {
+  upload(csv("prices.csv", "name;price, EUR\nlamp;1,5\nmug;2,5\npen;0,9"));
+  const splitBy = await screen.findByLabelText("Split by");
+  expect(splitBy.value).toBe(";");
+  expect(screen.getByText(/commas would fit too/)).toBeTruthy();
+  fireEvent.change(splitBy, { target: { value: "," } });
+  expect(await screen.findByRole("columnheader", { name: "name;price" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Split by"), { target: { value: ";" } });
+  expect(await screen.findByRole("columnheader", { name: "price, EUR" })).toBeTruthy();
+});
+
+it("a year keeps its look behind an alias", async () => {
+  upload(csv("y.csv", "year,n\n2023,1\n2024,2"));
+  await screen.findByRole("heading", { name: "Explore" });
+  goTo("Query");
+  ask("SELECT MAX(year) AS y FROM data");
+  expect(await screen.findByRole("cell", { name: "2024" })).toBeTruthy();
+});

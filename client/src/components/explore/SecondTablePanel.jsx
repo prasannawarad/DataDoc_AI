@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { FileNotes } from "./FileNotes.jsx";
+import { SplitBy } from "./SplitBy.jsx";
 
 function JoinSuggestion({ join, rowCount, tableName, onRun }) {
   return (
@@ -80,6 +81,14 @@ export function SecondTablePanel({ onRunQuery }) {
       {secondTable && (
         <>
           <p className="dd-join-columns">Columns: {secondTable.columns.join(", ")}</p>
+          {secondTable.file && (
+            <SplitBy
+              label="Split this table by"
+              delimiter={secondTable.delimiter}
+              onChange={(delimiter) => addSecondTable(secondTable.file, { delimiter })}
+              disabled={readingSecond}
+            />
+          )}
           <FileNotes notes={secondTable.notes} />
           {joinSuggestions.length ? (
             <ul className="dd-joins" aria-label="Suggested joins">

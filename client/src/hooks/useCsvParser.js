@@ -16,12 +16,12 @@ export function useCsvParser({ onDataset, onError }) {
   }, []);
 
   const readFile = useCallback(
-    async (file) => {
+    async (file, options) => {
       const read = ++latestRead.current;
       setReadingFile({ name: file.name, size: file.size });
       onError("");
       try {
-        const dataset = await openCsv(file);
+        const dataset = await openCsv(file, "data", options);
         if (read !== latestRead.current) return;
         onDataset(dataset);
         navigate(ROUTES.EXPLORE);
@@ -52,5 +52,5 @@ export function useCsvParser({ onDataset, onError }) {
     [readFile]
   );
 
-  return { fileInputRef, handleFileUpload, handleDrop, readingFile, cancelRead };
+  return { readFile, fileInputRef, handleFileUpload, handleDrop, readingFile, cancelRead };
 }
