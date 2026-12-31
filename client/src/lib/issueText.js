@@ -9,6 +9,7 @@ export const SEVERITIES = ["high", "medium", "low"];
 export const SEVERITY_LABELS = { high: "High", medium: "Medium", low: "Low" };
 
 const MAX_EXAMPLE = 40;
+const MAX_NAME = 48; // A column name in a sentence. The technical line has all of it.
 
 /** "1 row", "1,204 rows" */
 export const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
@@ -26,14 +27,15 @@ const NOT_CHANGED = "Your file isn't changed.";
  *   reason       why it matters. Better with facts from issueFacts(), but true without them
  *   mark, says   the shape drawn on a cell (see ink.js), and what a screen reader hears there
  *   view         the name of the first view: "The rows", or "The values" where the query counts values
+ *   sqlNote      how the first view differs from the bare result of its query, if it does
  *   fix, fixNote the name of the cleaned view and what it leaves out. Missing when there is no safe query
  */
 const KINDS = {
-  missing: ({ column, affectedRows: n, pct }) => ({
-    title: pct >= 100 ? `${column} is blank in every row` : `${count(n, "blank cell")} in ${column}`,
+  missing: ({ column, affectedRows: n, pct }, { isNumber }) => ({
+    title: pct >= 100 ? `Every row is blank in ${column}` : `${count(n, "blank cell")} in ${column}`,
     reason: pct >= 100
       ? "There is nothing in this column, so you may not need it."
-      : `${share(pct)} of rows have nothing here. A count by ${column} would show them as a group with no name, and an average would skip them.`,
+      : `${share(pct)} of rows have nothing here. ${isNumber ? `Totals and averages of ${column} skip them.` : `A count by ${column} would show them as a group with no name.`}`,
     mark: "box",
     says: "blank",
     fix: "Cleaned result",
@@ -42,6 +44,7 @@ const KINDS = {
   duplicates: ({ affectedRows: n }) => ({
     title: n === 1 ? "1 row repeats another row" : `${count(n, "row")} repeat another row`,
     reason: "Every cell is the same, so totals and counts would include them again.",
+    sqlNote: "The query lists each repeated row once, with a count. The table above shows every copy.",
     mark: "strike",
     says: "repeats an earlier row",
     fix: "Cleaned result",
@@ -117,10 +120,11 @@ export const rowsLeft = ({ issue, affectedRows }, rowCount) => (FIXABLE_ROWS.has
 /**
  * @param issue  from runQualityChecks()
  * @param facts  from issueFacts(), for a more exact reason. Optional
- * @returns {{ title, reason, technical, mark, says, view, fix?, fixNote? }}
+ * @returns {{ title, reason, technical, mark, says, view, sqlNote?, fix?, fixNote? }}
  */
 export function plainIssue(issue, facts = {}) {
-  const words = KINDS[issue.issue]?.(issue, facts) ?? { title: issue.description, reason: "", mark: "circle", says: "a problem" };
+  const column = issue.column.length > MAX_NAME ? `${issue.column.slice(0, MAX_NAME).trim()}…` : issue.column;
+  const words = KINDS[issue.issue]?.({ ...issue, column }, facts) ?? { title: issue.description, reason: "", mark: "circle", says: "a problem" };
   return {
     view: "The rows",
     ...words,

@@ -207,6 +207,9 @@
   padding: 56px var(--edge) 72px;
   margin: 0 auto;
 }
+.pb-perfect .grade {
+  margin-left: 12px;
+}
 .pb-perfect h1 {
   margin-top: 36px;
   font-size: clamp(38px, 5vw, 72px);
@@ -271,6 +274,9 @@
   }
   .pb-counted {
     padding: 0 var(--edge) 12px;
+  }
+  .pb-advice {
+    display: none;
   }
   .pb-filter {
     padding: 0 var(--edge);

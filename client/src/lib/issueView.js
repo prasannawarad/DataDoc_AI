@@ -39,6 +39,7 @@ export const linesName = (rowLines) => (rowLines.at(-1) === rowLines.length + 1 
 export function issueFacts(issue, table, columnProfile = []) {
   const { issue: kind, column } = issue;
   if (kind === "high_cardinality") return { distinct: columnProfile.find((p) => p.column === column)?.distinctCount };
+  if (kind === "missing") return { isNumber: columnProfile.find((p) => p.column === column)?.type === "number" };
   if (kind === "mixed_date_order") return { examples: issue.rule?.example };
   if (!["outlier", "type_mismatch", "leading_zero"].includes(kind)) return {};
   const found = locateIssue(issue, table.rows, table.columns, table.rowLines).rows.map((i) => table.rows[i][column]);

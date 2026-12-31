@@ -30,7 +30,8 @@ export function ProblemList({ issues, summary, rowCount, severities, filter, onF
         <Grade score={summary.score} draw />
         <p>
           <strong>{count(issues.length, "problem")} found</strong>
-          {issues.length > 1 ? "Take them one at a time, the most important first." : "Have a look at its rows."} Your file is never changed.
+          <span className="pb-advice">{issues.length > 1 ? "Take them one at a time, the most important first. " : "Have a look at its rows. "}</span>
+          Your file is never changed.
         </p>
       </div>
       <p className="pb-counted">How it adds up: {gradeLine(summary)}</p>

@@ -137,6 +137,7 @@ describe("plainIssue", () => {
     expect(words(messy, "short_rows").title).toBe("1 row has fewer cells than the header");
     expect(words(messy, "leading_zero").title).toBe("1 number in amount starts with a zero");
     expect(words(messy, "type_mismatch").title).toBe("1 value in amount isn't a number");
+    expect(words(messy, "missing", "amount").reason).toMatch(/averages of amount skip them/);
     expect(words(messy, "missing", "amount").title).toBe("1 blank cell in amount");
     expect(words(messy, "inconsistent_categories").reason).toContain("“red␣” count as different groups. Capitals and spaces at either end (shown as ␣)");
   });
@@ -154,7 +155,7 @@ describe("plainIssue", () => {
   it("a column with nothing in it", () => {
     const d = buildDataset("a,b\n1,\n2,\n3,null\n", "a.csv");
     expect(d.rows.every((r) => isMissing(r.b))).toBe(true);
-    expect(plainIssue(find(d, "missing", "b")).title).toBe("b is blank in every row");
+    expect(plainIssue(find(d, "missing", "b")).title).toBe("Every row is blank in b");
   });
 });
 

@@ -112,6 +112,7 @@ export function OpenProblem({ issue, table, columnProfile, position, total, onNe
       <div className="pb-after">
         <div>
           <SqlBlock sql={sql} onEdit={editInAsk} />
+          {!cleaned && words.sqlNote && <p className="pb-technical">{words.sqlNote}</p>}
           <p className="pb-technical">In technical terms: {words.technical}</p>
         </div>
         {onNext ? (
