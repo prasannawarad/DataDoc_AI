@@ -9,6 +9,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/familjen-grotesk": "^6.0.2",
+    "@fontsource/shantell-sans": "^6.0.2",
+    "@fontsource/spline-sans-mono": "^6.0.2",
     "plotly.js-basic-dist-min": "^2.35.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

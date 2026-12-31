@@ -91,8 +91,8 @@ function findDelimiter(text) {
 }
 
 /**
- * Returns { columns, rows, delimiter, alsoFits, extraColumns, longLines, shortLines }. The last two hold file
- * line numbers. Pass a delimiter to overrule the file's own and the search.
+ * Returns { columns, rows, rowLines, delimiter, alsoFits, extraColumns, longLines, shortLines }. The last two hold file
+ * line numbers, and rowLines the line each row starts on. Pass a delimiter to overrule the file's own and the search.
  */
 export function parseCSV(rawText, chosenDelimiter) {
   const text = rawText.replace(/^\uFEFF/, "");
@@ -123,5 +123,6 @@ export function parseCSV(rawText, chosenDelimiter) {
   }
   const columns = nameColumns([...headers, ...Array.from({ length: extraCount }, (_, i) => `extra_${i + 1}`)]);
   const rows = lines.map(({ cells }) => Object.fromEntries(columns.map((c, i) => [c, cells[i] ?? ""])));
-  return { columns, rows, delimiter, alsoFits, extraColumns: columns.slice(width), longLines, shortLines };
+  const rowLines = lines.map(({ line }) => line + offset);
+  return { columns, rows, rowLines, delimiter, alsoFits, extraColumns: columns.slice(width), longLines, shortLines };
 }

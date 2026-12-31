@@ -7,31 +7,83 @@
  *   viewQuery shows the problem; fixQuery returns the data without it (or, where no
  *   automatic fix is safe, the summary you need to decide).
  *
+ * Where a check counts cells, locateIssue() finds the same cells with the same rule, for the marks on screen.
+ *
  * Usage: import { runQualityChecks } from '../lib/dataQuality';
  *        const report = runQualityChecks(data, columns, columnTypes);
  */
-import { hasLeadingZero, isIdName, isMissing, isYearName, rowKey, toNumber } from "./values.js";
+import { hasLeadingZero, isIdName, isMissing, isSplitDate, isYearName, rowKey, toNumber } from "./values.js";
 import { quoteIdent } from "./sqlParser.js";
 
 const percent = (count, total) => parseFloat(((count / total) * 100).toFixed(1));
 
+/** What each problem takes off the score of 100. */
+export const SEVERITY_POINTS = { high: 15, medium: 7, low: 3 };
+
+// The rules shared by the checks below and locateIssue(), so what is counted and what is marked can't differ.
+const isNotNumber = (v) => !isMissing(v) && toNumber(v) === null;
+const isOutside = (n, { low, high }) => n !== null && (n < low || n > high);
+
+/** Rows that repeat an earlier row: Map(index of the repeat -> index of the first copy). */
+export function repeatedRows(data, columns) {
+  const firsts = new Map();
+  const repeats = new Map();
+  data.forEach((row, i) => {
+    const key = rowKey(columns.map(c => row[c]));
+    if (firsts.has(key)) repeats.set(i, firsts.get(key));
+    else firsts.set(key, i);
+  });
+  return repeats;
+}
+
+/**
+ * The cells an issue from runQualityChecks() is about: { rows: [row index, ...], columns: [name, ...] }.
+ * columns is null when the whole row is meant (duplicates). There are as many rows as the issue counted, except
+ * - inconsistent_categories, which is about the column: these are the rows that don't use its usual spelling
+ * - high_cardinality, which has no cell to point at.
+ * `data` may be just the first rows of the table, to mark only what is on screen.
+ */
+export function locateIssue({ issue, column, rule }, data, columns, rowLines) {
+  const rowsWhere = (test) => data.flatMap((row, i) => (test(row, i) ? [i] : []));
+  const cells = (test) => ({ rows: rowsWhere((row) => test(row[column])), columns: [column] });
+  const onLines = () => {
+    const lines = new Set(rule.lines);
+    return { rows: rowsWhere((_, i) => lines.has(rowLines[i])), columns: rule.columns };
+  };
+  switch (issue) {
+    case 'missing': return cells(isMissing);
+    case 'type_mismatch': return cells(isNotNumber);
+    case 'leading_zero': return cells(hasLeadingZero);
+    case 'mixed_date_order': return cells(isSplitDate);
+    case 'outlier': return cells(v => isOutside(toNumber(v), rule));
+    case 'inconsistent_categories': {
+      const unusual = new Set(rule.unusual);
+      return cells(v => unusual.has(v));
+    }
+    case 'duplicates': return { rows: [...repeatedRows(data, columns).keys()], columns: null };
+    case 'extra_cells':
+    case 'short_rows': return onLines();
+    default: return { rows: [], columns: [] };
+  }
+}
+
 /** Issues parseCSV() found in the file itself. There is no safe automatic fix: only the owner knows which cell moved. */
 export function detectRowShape({ longLines = [], shortLines = [], extraColumns = [] }, data, columns) {
-  const issue = (type, lines, severity, text, viewQuery, note) => {
+  const issue = (type, lines, severity, text, viewQuery, note, columns) => {
     if (!lines.length) return null;
     const shown = lines.slice(0, 10).join(', ') + (lines.length > 10 ? ', ...' : '');
     const [rows, have] = lines.length === 1 ? ['row', 'has'] : ['rows', 'have'];
     const label = `${lines.length} ${rows} ${have} ${text} than the header (line${lines.length === 1 ? '' : 's'} ${shown})`;
-    return { type, rowCount: lines.length, pct: percent(lines.length, data.length), severity, label, viewQuery, note };
+    return { type, rowCount: lines.length, pct: percent(lines.length, data.length), severity, label, viewQuery, note, rule: { lines, columns } };
   };
   const last = columns.filter(c => !extraColumns.includes(c)).at(-1);
   return [
     issue('extra_cells', longLines, 'high', 'more cells',
       `SELECT * FROM data WHERE ${extraColumns.map(c => `${quoteIdent(c)} IS NOT NULL`).join(' OR ')}`,
-      'Often a value with a separator in it that should be in quotes. The extra cells are kept in new columns'),
+      'Often a value with a separator in it that should be in quotes. The extra cells are kept in new columns', extraColumns),
     issue('short_rows', shortLines, percent(shortLines.length, data.length) >= 5 ? 'medium' : 'low', 'fewer cells',
       `SELECT * FROM data WHERE ${quoteIdent(last)} IS NULL`,
-      'The cells missing at the end are left blank')
+      'The cells missing at the end are left blank', [last])
   ].filter(Boolean);
 }
 
@@ -47,7 +99,8 @@ export function detectMixedDates(mixedDates, total) {
       severity: 'high',
       label: `"${column}" mixes day-first and month-first dates (${conflict[0]} and ${conflict[1]})`,
       viewQuery: `SELECT ${name}, COUNT(*) AS row_count FROM data GROUP BY ${name} ORDER BY COUNT(*) DESC`,
-      note: 'Left as written and treated as text, because 03/04/2024 could be either'
+      note: 'Left as written and treated as text, because 03/04/2024 could be either',
+      rule: { example: conflict }
     };
   });
 }
@@ -98,8 +151,7 @@ export function detectMissing(data, columns) {
 
 export function detectDuplicates(data, columns) {
   if (!data.length) return null;
-  const unique = new Set(data.map(row => rowKey(columns.map(c => row[c]))));
-  const dupCount = data.length - unique.size;
+  const dupCount = repeatedRows(data, columns).size;
   if (!dupCount) return null;
   const pct = percent(dupCount, data.length);
   const names = columns.map(quoteIdent).join(', ');
@@ -119,7 +171,7 @@ export function detectTypeIssues(data, columnTypes) {
   return Object.entries(columnTypes)
     .filter(([, t]) => t === 'number')
     .map(([col]) => {
-      const bad = data.map(r => r[col]).filter(v => !isMissing(v) && toNumber(v) === null);
+      const bad = data.map(r => r[col]).filter(isNotNumber);
       if (!bad.length) return null;
       const pct = percent(bad.length, data.length);
       const examples = [...new Set(bad)].slice(0, 3).join('", "');
@@ -149,7 +201,7 @@ export function detectOutliers(data, numericColumns) {
       if (std === 0) return null;
       // Count with the same rounded limits the SQL uses, so the two always agree.
       const [low, high] = [mean - 3 * std, mean + 3 * std].map(v => Number(v.toPrecision(8)));
-      const outliers = vals.filter(v => v < low || v > high);
+      const outliers = vals.filter(v => isOutside(v, { low, high }));
       if (!outliers.length) return null;
       const pct = percent(outliers.length, vals.length);
       const name = quoteIdent(col);
@@ -164,7 +216,8 @@ export function detectOutliers(data, numericColumns) {
         label: `${outliers.length} outliers in "${col}" (|z-score| > 3)`,
         // Missing and text cells aren't outliers, so the fix leaves them in.
         fixQuery: `SELECT * FROM data WHERE TYPEOF(${name}) <> 'number' OR ${name} BETWEEN ${low} AND ${high}`,
-        viewQuery: `SELECT * FROM data WHERE ${name} < ${low} OR ${name} > ${high} ORDER BY ${name} DESC`
+        viewQuery: `SELECT * FROM data WHERE ${name} < ${low} OR ${name} > ${high} ORDER BY ${name} DESC`,
+        rule: { low, high }
       };
     })
     .filter(Boolean);
@@ -209,6 +262,9 @@ export function detectInconsistentCategories(data, stringColumns) {
     });
     const inconsistent = [...normalized.values()].filter(s => s.length > 1);
     if (!inconsistent.length) return [];
+    const counts = new Map();
+    data.forEach(r => counts.set(r[col], (counts.get(r[col]) ?? 0) + 1));
+    const usualFirst = inconsistent.map(s => [...s].sort((a, b) => counts.get(b) - counts.get(a)));
     const example = inconsistent[0].slice(0, 2).map(v => `"${v}"`).join(' vs ');
     const name = quoteIdent(col);
     const clean = `LOWER(TRIM(${name}))`;
@@ -220,7 +276,8 @@ export function detectInconsistentCategories(data, stringColumns) {
       label: `Inconsistent casing/spacing in "${col}" — e.g., ${example}`,
       fixQuery: `SELECT ${clean} AS ${quoteIdent(`${col}_clean`)}, COUNT(*) AS row_count FROM data GROUP BY ${clean} ORDER BY COUNT(*) DESC`,
       viewQuery: `SELECT ${name}, COUNT(*) AS row_count FROM data GROUP BY ${name} ORDER BY ${clean}`,
-      note: 'Use LOWER(TRIM(...)) to normalize before aggregating'
+      note: 'Use LOWER(TRIM(...)) to normalize before aggregating',
+      rule: { example: usualFirst[0].slice(0, 2), unusual: usualFirst.flatMap(s => s.slice(1)) }
     }];
   });
 }
@@ -261,7 +318,7 @@ export function runQualityChecks(data, columns, columnTypes, shape = {}) {
   const order = { high: 0, medium: 1, low: 2 };
   all.sort((a, b) => order[a.severity] - order[b.severity]);
 
-  const deductions = all.reduce((s, i) => s + (i.severity === 'high' ? 15 : i.severity === 'medium' ? 7 : 3), 0);
+  const deductions = all.reduce((s, i) => s + SEVERITY_POINTS[i.severity], 0);
   const score = Math.max(0, 100 - deductions);
 
   const getAffectedRows = (issue) => {
@@ -289,7 +346,7 @@ export function runQualityChecks(data, columns, columnTypes, shape = {}) {
     const affectedRows = getAffectedRows(i);
     const affectedPercentage = ((affectedRows / totalRows) * 100).toFixed(1);
     const viewSql = String(i.viewQuery || sql);
-    return { id, column, issue, severity, description, sql, viewSql, pct: i.pct, affectedRows, affectedPercentage };
+    return { id, column, issue, severity, description, sql, viewSql, pct: i.pct, affectedRows, affectedPercentage, rule: i.rule };
   });
 
   const summary = {

@@ -126,6 +126,9 @@ function zoneOffset(zone) {
 
 const SPLIT_DATE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?=$|[T ,])/;
 
+/** The cells findDateOrder() looks at: 31/12/2024, 12.31.24 and the like. */
+export const isSplitDate = (v) => SPLIT_DATE.test(String(v).trim());
+
 /**
  * Whether a column writes 31/12/2024 or 12/31/2024. One cell can't tell, so this looks at them all.
  * Returns null unless most cells look like that; otherwise one of
