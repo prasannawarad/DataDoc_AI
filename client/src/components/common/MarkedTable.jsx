@@ -54,10 +54,11 @@ function Mark({ mark, seed, draw, onMark, blank, children }) {
  * focusColumn        scrolled into view
  * total              rows there are in all, when `rows` is only the first part
  * firstRows          show this many until "Show more" is pressed
+ * blankText          shown in cells without a value, such as "(blank)". Empty cells stay empty without it
  * tone               "answer" for a result (blue rule on top)
  * draw               animate the marks
  */
-export function MarkedTable({ columns, rows, label, numbers, numbersLabel = "row", marks = [], onMark, sourceColumns = {}, focusColumn, total = rows.length, firstRows = Infinity, tone, draw = true }) {
+export function MarkedTable({ columns, rows, label, numbers, numbersLabel = "row", marks = [], onMark, sourceColumns = {}, focusColumn, total = rows.length, firstRows = Infinity, blankText = "", tone, draw = true }) {
   const [showAll, setShowAll] = useState(false);
   const scrollRef = useRef(null);
   const tableRef = useRef(null);
@@ -130,6 +131,8 @@ export function MarkedTable({ columns, rows, label, numbers, numbersLabel = "row
                             <Mark mark={mark} seed={i + 3} draw={draw} onMark={onMark} blank={blank}>
                               {blank ? "?" : text.slice(0, MAX_CELL)}
                             </Mark>
+                          ) : blank && blankText ? (
+                            <span className="no-value">{blankText}</span>
                           ) : (
                             text.slice(0, MAX_CELL)
                           )}

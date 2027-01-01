@@ -276,6 +276,10 @@ h1:focus {
   background: var(--marker-light);
 }
 .strip--error {
+  position: sticky; /* The mistake can be far down the page. */
+  top: var(--bar);
+  z-index: 19;
+  background: var(--sheet);
   border-left: 6px solid var(--red);
   border-bottom: 2px solid var(--red);
   font-weight: 600;
@@ -502,6 +506,66 @@ h1:focus {
   background: var(--head);
 }
 
+/* The request to the AI, in a details element */
+.sent summary {
+  display: inline-block;
+  padding: 11px 0;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sent pre {
+  max-height: 320px;
+  overflow: auto;
+  padding: 14px 16px;
+  border-radius: 4px;
+  background: var(--blue-deep);
+  color: #fff;
+}
+
+/* The way on, at the end of a page */
+.next-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 2px solid var(--ink);
+}
+.next-step p {
+  flex: 1 1 300px;
+  max-width: 62ch;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+/* Charts (Chart.jsx). The chart itself is styled in lib/chart.js. */
+.chart {
+  position: relative;
+  min-width: 0;
+}
+.chart figcaption {
+  margin-bottom: 6px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.chart-host {
+  min-height: 118px;
+}
+.chart-status,
+.chart-more {
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.chart-more .link {
+  margin-left: 8px;
+  color: var(--ink);
+}
+
 /* The red pen (Ink.jsx) */
 .marked {
   position: relative;
@@ -625,6 +689,9 @@ h1:focus {
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: middle;
+}
+.no-value {
+  color: var(--ink-2);
 }
 .hot .cell {
   overflow: visible; /* the pen goes outside the text */

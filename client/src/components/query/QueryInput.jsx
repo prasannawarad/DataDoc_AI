@@ -1,30 +1,34 @@
 import { useEffect } from "react";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { SENDS } from "../../lib/aiPayload.js";
-import { quoteIdent } from "../../lib/sqlParser.js";
-
-/** Starter queries that run at once, without the AI. */
-function getExamples(columnProfile) {
-  const group = columnProfile.find((p) => p.role === "categorical");
-  const number = columnProfile.find((p) => p.role === "currency" && p.type === "number") ?? columnProfile.find((p) => p.role === "measure");
-  return [
-    { label: "First 10 rows", sql: "SELECT * FROM data LIMIT 10" },
-    group && {
-      label: `Rows per ${group.column}`,
-      sql: `SELECT ${quoteIdent(group.column)}, COUNT(*) AS row_count FROM data GROUP BY ${quoteIdent(group.column)} ORDER BY row_count DESC`,
-    },
-    number && {
-      label: `Average ${number.column}`,
-      sql: `SELECT AVG(${quoteIdent(number.column)}) AS average, MIN(${quoteIdent(number.column)}) AS lowest, MAX(${quoteIdent(number.column)}) AS highest FROM data`,
-    },
-  ].filter(Boolean);
-}
+import { boxMode } from "../../lib/askBox.js";
+import { WhatIsSent } from "../common/WhatIsSent.jsx";
 
 const isTyping = (el) => el?.closest?.("input, textarea, select, [contenteditable]");
 
+/** Says where "Run" sends the text, while it is being typed. */
+function WhereItGoes({ mode, secondTable }) {
+  const sends = `${SENDS.query}${secondTable ? ", from both tables" : ""}`;
+  const names = (
+    <>
+      <code>data</code>
+      {secondTable && <> and <code>{secondTable.name}</code></>}
+    </>
+  );
+  if (mode === "sql") {
+    return <><strong>This is SQL.</strong> It runs in your browser. Nothing is sent.</>;
+  }
+  if (mode === "almost") {
+    return <><strong>Almost SQL.</strong> SELECT … FROM <code>data</code> runs in your browser. As it is now, this goes to Google Gemini as a question, with {sends.replace("your question, plus ", "")}.</>;
+  }
+  if (mode === "question") {
+    return <><strong>This is a question.</strong> It sends Google Gemini {sends}. Gemini writes the SQL, which then runs in your browser.</>;
+  }
+  return <>SQL runs in your browser, and your {secondTable ? "tables are" : "table is"} called {names}. A question in plain English goes to Google Gemini, with column names and a few example values.</>;
+}
+
 export function QueryInput() {
-  const { columnProfile, nlQuery, setNlQuery, queryLoading, submitQuery, runSql, queryInputRef, queryHistory, secondTable } =
-    useDataDoc();
+  const { nlQuery, setNlQuery, queryLoading, submitQuery, questionPayload, queryInputRef, secondTable } = useDataDoc();
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -37,24 +41,27 @@ export function QueryInput() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [queryInputRef]);
 
-  const canSubmit = !queryLoading && nlQuery.trim();
+  const mode = boxMode(nlQuery, ["data", ...(secondTable ? [secondTable.name] : [])]);
+  const goesToAi = mode === "question" || mode === "almost";
+  // SQL can run while the AI works on a question.
+  const isBusy = queryLoading && goesToAi;
 
   return (
-    <div className="dd-query-input-card">
+    <div className="ask-box on-blue">
       <form
-        className="dd-query-row"
         onSubmit={(e) => {
           e.preventDefault();
-          if (canSubmit) submitQuery();
+          if (mode === "empty") queryInputRef.current?.focus();
+          else if (!isBusy) submitQuery();
         }}
       >
         <textarea
           ref={queryInputRef}
-          className="dd-input dd-input--query"
+          className={mode === "sql" ? "ask-sql" : ""}
           aria-label="Question or SQL"
-          aria-describedby="query-help"
-          placeholder="Ask a question, or type SELECT ..."
-          rows={Math.min(8, nlQuery.split("\n").length)}
+          aria-describedby="where-it-goes"
+          placeholder="Ask a question, or type SELECT …"
+          rows={Math.min(8, Math.max(nlQuery.split("\n").length, Math.ceil(nlQuery.length / 75)))}
           spellCheck={false}
           value={nlQuery}
           onChange={(e) => setNlQuery(e.target.value)}
@@ -64,32 +71,19 @@ export function QueryInput() {
             e.currentTarget.form.requestSubmit();
           }}
         />
-        <button type="submit" disabled={!canSubmit} className="dd-btn-primary dd-btn-primary--query">
-          {queryLoading ? "Working..." : "Run"}
+        <button type="submit" disabled={isBusy} className="btn btn--marker">
+          {goesToAi ? (isBusy ? "Asking…" : "Ask Gemini") : "Run"}
         </button>
       </form>
-      <p id="query-help" className="dd-query-help">
-        SQL runs right here, without AI. Your table is called <code>data</code>
-        {secondTable && (
-          <>
-            , and the second one is <code>{secondTable.name}</code>
-          </>
-        )}
-        . Plain English sends Google Gemini {SENDS.query}{secondTable && ", from both tables"}.{" "}
-        <span className="dd-shortcuts">
-          <kbd>/</kbd> to focus, <kbd>Enter</kbd> to run, <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line.
-        </span>
-      </p>
-
-      {queryHistory.length === 0 && (
-        <div className="dd-suggest-row">
-          {getExamples(columnProfile).map((q) => (
-            <button key={q.label} type="button" onClick={() => runSql(q.sql, { question: q.label })} className="dd-suggest-chip">
-              {q.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="ask-under">
+        <p id="where-it-goes" role="status">
+          <WhereItGoes mode={mode} secondTable={secondTable} />
+        </p>
+        <p className="ask-keys">
+          <kbd>/</kbd> to type here, <kbd>Enter</kbd> to run, <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line
+        </p>
+      </div>
+      {goesToAi && <WhatIsSent getPayload={() => questionPayload(nlQuery.trim())} />}
     </div>
   );
 }

@@ -39,7 +39,7 @@ function NotFound() {
 const withData = (page) => <RequireData>{page}</RequireData>;
 
 export function AppShell() {
-  const { setError, error, fileName } = useDataDoc();
+  const { setError, error, failedSql, fileName } = useDataDoc();
   const { pathname } = useLocation();
 
   // A layout effect, so it runs before a page scrolls to its own content.
@@ -58,7 +58,8 @@ export function AppShell() {
       <TopBar />
       <FileDrop />
       <ReadingStrip />
-      <ErrorBanner message={error} onDismiss={() => setError("")} />
+      {/* The Ask page shows SQL errors beside the box, with a way to fix them. */}
+      <ErrorBanner message={failedSql && pathname === ROUTES.QUERY ? "" : error} onDismiss={() => setError("")} />
 
       <main id="content" tabIndex={-1}>
         <ErrorBoundary key={pathname}>

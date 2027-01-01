@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AppShell } from "./App.jsx";
 import { DataDocProvider } from "./context/DataDocContext.jsx";
 import { loadPlotly } from "./lib/plotly.js";
+import { TOUR_QUESTIONS } from "./lib/sampleData.js";
 
 vi.mock("./lib/plotly.js", () => ({ loadPlotly: vi.fn() }));
 
@@ -46,44 +47,127 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("sample data, all five tour steps, then a chip, without the AI", async () => {
+const QUESTIONS = TOUR_QUESTIONS.map((step) => step.question);
+const answerTitle = () => screen.getByRole("heading", { level: 2, name: (_, el) => el.id === "answer-title" }).textContent;
+const strip = () => within(screen.getByRole("region", { name: "Questions to try" }));
+
+it("sample data, all five questions, then a chip, without the AI", async () => {
   askSample();
-  for (let step = 1; step <= 5; step++) {
-    expect(screen.getByText(`${step - 1} of 5 done · no AI needed`)).toBeTruthy();
-    click("Run this step");
-  }
-  expect(screen.getByText(/That's the tour/)).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Which customer segments spend the most?" })).toBeTruthy();
+  QUESTIONS.forEach((question, i) => {
+    expect(screen.getByText(`${i} of 5 done, no AI`)).toBeTruthy();
+    click(question, strip());
+    expect(answerTitle()).toBe(question);
+  });
+  expect(screen.getByText("5 of 5 done, no AI")).toBeTruthy();
   await waitFor(() => expect(newPlot).toHaveBeenCalled());
 
-  // A finished step opens its earlier result instead of running again.
-  click(/Step 1, done/);
-  expect(screen.getByRole("heading", { name: "Which orders look far too big?" })).toBeTruthy();
+  // A finished question opens its earlier answer instead of running again.
+  click(/^Which orders look far too big\? ?, done$/);
+  expect(answerTitle()).toBe(QUESTIONS[0]);
+  const history = () => within(screen.getByRole("complementary", { name: "Asked so far" })).getAllByRole("listitem");
+  expect(history()).toHaveLength(5);
 
-  click("Lowest first", within(screen.getByRole("group", { name: "Refine this result" })));
-  expect(screen.getByRole("heading", { name: "Lowest first" })).toBeTruthy();
+  click("Lowest first", within(screen.getByRole("group", { name: "Now try" })));
+  expect(answerTitle()).toBe("Lowest first");
+  expect(screen.getByText(new RegExp(`A follow-up to “${QUESTIONS[0].replace("?", "\\?")}”`))).toBeTruthy();
+  expect(history()).toHaveLength(6);
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it("hides and reopens the tour", () => {
+it("hides and reopens the questions", () => {
   askSample();
   click("Hide");
-  expect(screen.queryByRole("region", { name: "Guided tour" })).toBeNull();
-  click("Show the guided tour");
-  expect(screen.getByRole("region", { name: "Guided tour" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Questions to try" })).toBeNull();
+  click("Show the five questions");
+  expect(strip()).toBeTruthy();
 });
 
-it("offers the customers table back when the tour needs it", () => {
+it("offers the customers table back when a question needs it, then goes on", async () => {
   click("Try it with sample data");
   goTo("Data");
   click("Remove");
   goTo("Ask");
-  click(/^Step 5/);
+  click(QUESTIONS[4], strip());
   expect(screen.getByText(/isn't loaded/)).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
-  click("Load customers");
-  click("Run this step");
-  expect(screen.getByRole("heading", { name: "Which customer segments spend the most?" })).toBeTruthy();
+  click("Load customers and run it");
+  await waitFor(() => expect(answerTitle()).toBe(QUESTIONS[4]));
+});
+
+it("the line under the box says where the text will go", async () => {
+  askSample();
+  const line = () => document.getElementById("where-it-goes").textContent;
+  const type = (text) => fireEvent.change(box(), { target: { value: text } });
+  expect(line()).toMatch(/SQL runs in your browser.*data and customers/);
+  type("SELECT * FROM data");
+  expect(line()).toMatch(/This is SQL.*Nothing is sent/);
+  expect(screen.getByRole("button", { name: "Run" })).toBeTruthy();
+  type("SELECT * FROM dta");
+  expect(line()).toMatch(/Almost SQL.*goes to Google Gemini as a question/);
+  type("Which region sells most?");
+  expect(line()).toMatch(/sends Google Gemini your question, plus column names and up to 3 example values.*from both tables/);
+  const details = screen.getByText("See exactly what is sent").closest("details");
+  details.open = true;
+  fireEvent(details, new Event("toggle"));
+  expect(JSON.parse(screen.getByLabelText("What is sent to the AI").textContent).question).toBe("Which region sells most?");
+  expect(fetch).not.toHaveBeenCalled();
+  click("Ask Gemini");
+  await screen.findByRole("alert");
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("Enter runs the box and Shift+Enter doesn't", () => {
+  askSample();
+  fireEvent.change(box(), { target: { value: "SELECT COUNT(*) AS n FROM data" } });
+  fireEvent.keyDown(box(), { key: "Enter", shiftKey: true });
+  expect(screen.getByText("Nothing asked yet")).toBeTruthy();
+  fireEvent.keyDown(box(), { key: "Enter" });
+  expect(answerTitle()).toBe("What your SQL found");
+  expect(screen.getByText("204").tagName).toBe("DD"); // One number is shown big, not as a table.
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
+it("wrong SQL stays in the box, with a way to fix it", () => {
+  askSample();
+  ask("SELECT regoin FROM data");
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toMatch(/This SQL didn't run. Unknown column "regoin".*Did you mean region/);
+  expect(box().value).toBe("SELECT regoin FROM data");
+  click("Change it to region");
+  expect(box().value).toBe("SELECT region FROM data");
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.keyDown(box(), { key: "Enter" });
+  expect(screen.getByText("First 12 of 204 rows")).toBeTruthy();
+});
+
+it("a query that finds nothing leads to the values that are there", () => {
+  askSample();
+  ask("SELECT * FROM data WHERE region = 'Wst'");
+  expect(screen.getByText("No rows")).toBeTruthy();
+  click("See what is in region");
+  expect(answerTitle()).toBe("What is in region?");
+  expect(screen.getByText("(blank)")).toBeTruthy();
+});
+
+it("waits for the AI without blocking the page", async () => {
+  fetch.mockImplementation(() => new Promise(() => {}));
+  askSample();
+  ask("How many orders?");
+  expect(await screen.findByText(/Gemini is writing the SQL for “How many orders\?”/)).toBeTruthy();
+  click(QUESTIONS[0], strip());
+  expect(answerTitle()).toBe(QUESTIONS[0]);
+  click("Stop waiting");
+  expect(screen.queryByText(/Gemini is writing/)).toBeNull();
+  expect(box().value).toBe("How many orders?");
+});
+
+it("starter questions for a file of your own", async () => {
+  upload(csv("shop.csv", "city,sales\nDallas,1\nDallas,2\nWaco,5\nWaco,7\n"));
+  await problem("Nothing to mark");
+  goTo("Ask");
+  click("Which city has the highest average sales?", strip());
+  expect(within(screen.getByRole("region", { name: "Query results" })).getAllByRole("cell")[0].textContent).toBe("Waco");
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 it("the sample opens on its first problem, with the rows and the cleaned result in place", async () => {
@@ -117,7 +201,7 @@ it("walks through the problems to the question box", async () => {
   expect(await problem("3 values in quantity aren't numbers")).toBeTruthy();
   fireEvent.click(screen.getByRole("link", { name: "Now ask a question" }));
   expect(box()).toBeTruthy();
-  expect(screen.getByText("No queries yet")).toBeTruthy(); // Looking at problems isn't asking.
+  expect(screen.getByText("Nothing asked yet")).toBeTruthy(); // Looking at problems isn't asking.
 });
 
 it("filters the problems, and opens the first one left", async () => {
@@ -141,7 +225,7 @@ it("Edit in Ask runs the SQL there and puts it in the box", async () => {
   click("Cleaned result (192)");
   click("Edit in Ask");
   expect(screen.getByRole("heading", { name: "12 blank cells in channel: cleaned result" })).toBeTruthy();
-  expect(screen.getByText("(first 100 of 192 rows)")).toBeTruthy();
+  expect(screen.getByText("First 12 of 192 rows")).toBeTruthy();
   expect(box().value).toBe("SELECT * FROM data WHERE channel IS NOT NULL");
   await waitFor(() => expect(document.activeElement).toBe(box()));
 });
@@ -198,7 +282,7 @@ it("runs a suggested join", () => {
   expect(screen.getByText(/98.5% of your rows find a match/)).toBeTruthy();
   click("Run join");
   expect(screen.getByRole("heading", { name: "Join customers on customer_id" })).toBeTruthy();
-  expect(screen.getByText("(first 100 of 201 rows)")).toBeTruthy();
+  expect(screen.getByText("First 12 of 201 rows")).toBeTruthy();
 });
 
 it("warns when a join repeats rows", async () => {
@@ -214,11 +298,11 @@ it("warns when a join repeats rows", async () => {
 it("when the AI is missing, says so and keeps SQL working", async () => {
   askSample();
   ask("How many orders are there?");
-  expect((await screen.findByRole("alert")).textContent).toMatch(/AI isn't set up on this site.*SQL still works.*guided tour/);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/AI isn't set up on this site.*SQL still works.*five questions/);
   expect(box().value).toBe("How many orders are there?");
 
   ask("SELECT COUNT(*) AS n FROM data");
-  expect(screen.getByText("(1 row)")).toBeTruthy();
+  expect(screen.getByText("1 row")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -282,7 +366,7 @@ it("moves to the question box with / and Ctrl+K", () => {
 it("keeps the table and offers a retry when the chart library fails to load", async () => {
   loadPlotly.mockRejectedValueOnce(new Error("offline"));
   askSample();
-  click("Rows per region");
+  click(QUESTIONS[1]);
   expect(await screen.findByText(/The chart couldn't load/)).toBeTruthy();
   expect(screen.getByRole("region", { name: "Query results" })).toBeTruthy();
   click("Try again");
@@ -295,18 +379,18 @@ it("an AI answer of the wrong shape can't break the page", async () => {
   askSample();
   ask("Show everything");
   expect(await screen.findByRole("heading", { name: "Show everything" })).toBeTruthy();
-  expect(screen.getByText("(first 100 of 204 rows)")).toBeTruthy();
+  expect(screen.getByText("First 12 of 204 rows")).toBeTruthy();
 });
 
 it("a page that crashes keeps the loaded file", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   loadPlotly.mockImplementation(() => { throw new Error("crash"); });
   askSample();
-  click("Rows per region");
+  click(QUESTIONS[1]);
   expect(screen.getByRole("alert").textContent).toMatch(/file and query history are still here/);
   loadPlotly.mockResolvedValue({ newPlot, purge: vi.fn() });
   click("Try again");
-  expect(screen.getByRole("heading", { name: "Rows per region" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: QUESTIONS[1] })).toBeTruthy();
 });
 
 it("shows that a file is being read", async () => {
@@ -341,5 +425,5 @@ it("a year keeps its look behind an alias", async () => {
   await problem("Nothing to mark");
   goTo("Ask");
   ask("SELECT MAX(year) AS y FROM data");
-  expect(await screen.findByRole("cell", { name: "2024" })).toBeTruthy();
+  expect((await screen.findByText("2024")).tagName).toBe("DD");
 });
