@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "../../constants.js";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
+import { useMedia } from "../../hooks/useMedia.js";
 
 /** Opens the sample in the app. Give it a problem to open there, or another page to start on. */
 export function useOpenSample() {
@@ -32,10 +33,5 @@ export function useSeen() {
   return [ref, seen];
 }
 
-const phone = typeof matchMedia === "undefined" ? null : matchMedia("(max-width: 760px)");
-const onPhoneChange = (listener) => {
-  phone?.addEventListener("change", listener);
-  return () => phone?.removeEventListener("change", listener);
-};
 /** The sheet puts its notes under the rows on a phone, so the table itself differs. The width is the one in home.css. */
-export const useIsPhone = () => useSyncExternalStore(onPhoneChange, () => Boolean(phone?.matches));
+export const useIsPhone = () => useMedia("(max-width: 760px)");

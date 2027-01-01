@@ -37,6 +37,9 @@
   font-size: clamp(46px, 6.1vw, 104px);
   line-height: 0.96;
 }
+.home-break {
+  display: none;
+}
 .home-hero em {
   font-style: normal;
   color: var(--red);
@@ -259,7 +262,7 @@
 }
 @keyframes home-pulse {
   40% {
-    transform: scale(1.28);
+    transform: scale(1.15);
   }
 }
 /* A cleaned result: the rows close up */
@@ -615,7 +618,6 @@
 .home-sent {
   width: 100%;
   margin: 34px 0 16px;
-  border-top: 2px solid var(--ink);
   border-collapse: collapse;
 }
 .home-sent tbody > tr > * {
@@ -624,6 +626,9 @@
   text-align: left;
   vertical-align: baseline;
   font-size: 18px;
+}
+.home-sent tbody > tr:first-child > * {
+  border-top: 2px solid var(--ink);
 }
 .home-sent th {
   width: 41.6%;
@@ -790,6 +795,10 @@
     padding: 4px 0 0;
     font-size: 14.5px;
   }
+  /* The first line ends before the grade at every width. */
+  .home-break {
+    display: inline;
+  }
   .home-pitch {
     clear: both;
   }
@@ -946,12 +955,13 @@
     display: block;
     width: auto;
   }
-  .home-sent tbody th {
+  .home-sent tbody > tr > th {
     padding: 18px 0 6px !important;
-    border: 0;
+    border-bottom: 0;
   }
-  .home-sent tbody td {
+  .home-sent tbody > tr > td {
     padding: 0 0 18px;
+    border-top: 0 !important;
   }
   .home-drop {
     padding: 34px 20px;

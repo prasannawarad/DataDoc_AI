@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import sample from "../../lib/homeSample.json";
-import { Ink, Marked, useSize } from "../common/Ink.jsx";
+import { Ink, Marked } from "../common/Ink.jsx";
 import { ProblemSlip } from "./ProblemSlip.jsx";
 import { useIsPhone } from "./useHome.js";
 
@@ -56,15 +56,23 @@ export function SampleSheet() {
   const undoRef = useRef(null);
   const undoneRef = useRef(null); // The line to go back to after Undo.
   const cleanedFrom = useRef(null);
-  const tableSize = useSize(sheetRef);
   const [strikeWidth, setStrikeWidth] = useState(0);
 
   // The line goes from the first cell to the end of the last one, whatever the widths are.
+  // The web font changes them without changing the size of the sheet, so the cells themselves are watched.
   useLayoutEffect(() => {
-    const heads = [...sheetRef.current.querySelectorAll("th[data-column]")].filter((th) => th.offsetWidth);
-    const last = heads.at(-1);
-    if (last) setStrikeWidth(last.offsetLeft + last.offsetWidth - heads[0].offsetLeft);
-  }, [tableSize, isPhone]);
+    const heads = [...sheetRef.current.querySelectorAll("th[data-column]")];
+    const measure = () => {
+      const shown = heads.filter((th) => th.offsetWidth);
+      const last = shown.at(-1);
+      if (last) setStrikeWidth(last.offsetLeft + last.offsetWidth - shown[0].offsetLeft);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    heads.forEach((th) => observer.observe(th));
+    return () => observer.disconnect();
+  }, [isPhone]);
 
   const shownColumns = isPhone ? PHONE_COLUMNS : columns;
   const openRow = open && rows.find((r) => r.line === open.line);

@@ -33,7 +33,7 @@ export function HomePage() {
           </Grade>
         </div>
         <h1>
-          A <Marked as="em" mark="under" seed={3} draw delay={0.1}>red pen</Marked> for messy spreadsheets
+          A <Marked as="em" mark="under" seed={3} draw delay={0.1}>red pen</Marked> <br className="home-break" />for messy spreadsheets
         </h1>
         <div className="home-pitch">
           <p className="home-sub">
