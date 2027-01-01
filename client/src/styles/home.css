@@ -74,7 +74,7 @@
 .home-grade-count {
   display: block;
   margin-top: 4px;
-  font-size: 21px;
+  font-size: 24px; /* red on yellow is 4.2:1, enough from this size up */
   letter-spacing: 0;
 }
 
@@ -379,6 +379,7 @@
   gap: 12px 24px;
 }
 .home-regions {
+  --room: 160px; /* for the numbers after the longest bar */
   position: relative;
   height: 308px;
   margin: 18px 0 8px;
@@ -409,7 +410,7 @@
 }
 .home-regions i {
   grid-area: 1 / 2;
-  width: calc(var(--share) * (100% - 150px));
+  width: calc(var(--share) * (100% - var(--room)));
   height: 28px;
   border-radius: 0 3px 3px 0;
   background: var(--ink);
@@ -429,7 +430,7 @@
   position: relative;
   grid-area: 1 / 2;
   justify-self: start;
-  margin-left: calc(var(--share) * (100% - 150px) + 16px);
+  margin-left: calc(var(--share) * (100% - var(--room)) + 16px);
   white-space: nowrap;
 }
 .home-regions small {
@@ -827,14 +828,30 @@
     }
   }
   .home-story .home-lead {
-    min-height: 7.3em;
+    min-height: 5.8em;
     margin-bottom: 0;
   }
   .home-chart-head .switch {
     width: 100%;
   }
+  .home-regions {
+    --room: 76px;
+  }
+  .home-regions small {
+    display: none;
+  }
   .home-regions > div {
     grid-template-columns: 54px minmax(0, 1fr);
+  }
+  .home-answer .sheet table {
+    font-size: 14px;
+  }
+  .home-answer .sheet th,
+  .home-answer .sheet td {
+    padding: 0 8px;
+  }
+  .home-answer .sheet tr > :last-child {
+    padding-right: 16px;
   }
   .home-answer {
     margin: 0 -6px;

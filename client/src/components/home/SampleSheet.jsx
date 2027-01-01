@@ -45,6 +45,7 @@ export function SampleSheet() {
   const [cleaned, setCleaned] = useState(null); // A problem's id.
   const sheetRef = useRef(null);
   const undoRef = useRef(null);
+  const undoneRef = useRef(null); // The line to go back to after Undo.
   const tableSize = useSize(sheetRef);
   const [strikeWidth, setStrikeWidth] = useState(0);
 
@@ -58,6 +59,13 @@ export function SampleSheet() {
   const shownColumns = isPhone ? PHONE_COLUMNS : columns;
   const openRow = open && rows.find((r) => r.line === open.line);
   const noteOf = (line) => sheetRef.current.querySelector(`[data-line="${line}"] .home-note, [data-note="${line}"] .home-note`);
+
+  // The row that had the keyboard goes away, and so does Undo, so each hands it on.
+  useLayoutEffect(() => {
+    if (cleaned) undoRef.current.focus();
+    else if (undoneRef.current) noteOf(undoneRef.current)?.focus({ preventScroll: true });
+    undoneRef.current = null;
+  }, [cleaned]);
 
   const toggle = (row, tr) => {
     if (open?.line === row.line) return setOpen(null);
@@ -74,12 +82,10 @@ export function SampleSheet() {
   const clean = () => {
     setCleaned(openRow.problem);
     setOpen(null);
-    setTimeout(() => undoRef.current?.focus(), 0); // Its row is going away, and the keyboard with it.
   };
   const undo = () => {
-    const line = rows.find((r) => r.problem === cleaned).line;
+    undoneRef.current = rows.find((r) => r.problem === cleaned).line;
     setCleaned(null);
-    setTimeout(() => noteOf(line)?.focus({ preventScroll: true }), 50);
   };
 
   return (

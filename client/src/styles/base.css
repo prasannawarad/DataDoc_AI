@@ -267,6 +267,12 @@ h1:focus {
   color: var(--ink-2);
 }
 
+.foot a {
+  display: inline-block;
+  padding: 12px 0;
+  margin: -12px 0;
+}
+
 /* One line under the bar: reading a file, or an error */
 .strip {
   display: flex;

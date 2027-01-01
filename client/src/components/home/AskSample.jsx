@@ -71,7 +71,7 @@ function Answer({ answer }) {
       <div className="home-result">
         {question.chart_type === "line" && <Months rows={rows} y={y} />}
         {question.chart_type === "bar" && <Bars rows={rows} x={x} y={y} />}
-        {question.chart_type === "table" && <MarkedTable columns={columns} rows={rows} marks={marks} label={question.question} />}
+        {question.chart_type === "table" && <MarkedTable columns={columns} rows={rows} marks={marks} focusColumn="revenue" label={question.question} />}
       </div>
       <details className="home-sql">
         <summary>See the SQL. It ran in this browser, in {took < 1 ? "under 1" : Math.round(took)} ms</summary>

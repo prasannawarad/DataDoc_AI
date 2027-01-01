@@ -46,6 +46,54 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("home: a marked row says why, shows the cleaned result and takes it back", async () => {
+  const sheet = () => within(screen.getByRole("region", { name: "The sample file, marked up" }));
+  expect(screen.getByText("59/100")).toBeTruthy();
+  const note = () => sheet().getByRole("button", { name: /^same as row 11/ });
+  fireEvent.click(note());
+  expect(note().getAttribute("aria-expanded")).toBe("true");
+  const slip = sheet().getByRole("dialog", { name: "4 rows repeat another row" });
+  expect(document.activeElement).toBe(slip);
+  expect(within(slip).getByText("SELECT DISTINCT * FROM data")).toBeTruthy();
+  fireEvent.keyDown(slip, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(note());
+
+  fireEvent.click(note());
+  click("Show it without the repeats");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(sheet().getByRole("status").textContent).toBe("Cleaned result: 200 rows. The file isn't changed.");
+  await waitFor(() => expect(document.activeElement.textContent).toBe("Undo"));
+  click("Undo");
+  expect(sheet().getByRole("status").textContent).toMatch(/^Click a red mark/);
+});
+
+it("home: a mark opens its problem in the app", async () => {
+  click(/^same place as West\?/);
+  click("Join 6 spellings into 4 regions");
+  expect(within(screen.getByRole("dialog")).getByText("89")).toBeTruthy(); // 86 West and 3 west.
+  click("Open this in the app");
+  expect(await problem("Same region, different spelling")).toBeTruthy();
+});
+
+it("home: the regions as written and cleaned, and questions that run without the AI", () => {
+  expect(screen.getByText("North: 540.27, 47 orders")).toBeTruthy();
+  click("Cleaned");
+  expect(screen.getByText("NORTH: 228.1, 46 orders")).toBeTruthy();
+  expect(screen.getByText(/East leads. North drops from 540 to 228/)).toBeTruthy();
+
+  const answer = within(screen.getByRole("region", { name: "Answer" }));
+  expect(answer.getByRole("heading", { name: "How does revenue change month by month?" })).toBeTruthy();
+  expect(answer.getAllByRole("listitem")).toHaveLength(12);
+  click("Which orders look far too big?");
+  expect(answer.getAllByText(/far from the rest/)).toHaveLength(4);
+  click("Which customer segments spend the most?");
+  expect(answer.getAllByRole("listitem")).toHaveLength(3);
+  expect(fetch).not.toHaveBeenCalled();
+  click("Ask your own question");
+  expect(box()).toBeTruthy();
+});
+
 it("sample data, all five tour steps, then a chip, without the AI", async () => {
   askSample();
   for (let step = 1; step <= 5; step++) {
