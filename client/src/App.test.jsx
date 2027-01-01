@@ -13,7 +13,7 @@ const goTo = (page) => fireEvent.click(within(screen.getByRole("navigation", { n
 const problem = (name) => screen.findByRole("heading", { level: 1, name });
 /** Opens the sample, which starts on Problems, and goes to Ask. */
 const askSample = () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Ask");
 };
 const csv = (name, text) => Object.assign(new File([text], name), { arrayBuffer: async () => new TextEncoder().encode(text).buffer });
@@ -74,7 +74,7 @@ it("hides and reopens the tour", () => {
 });
 
 it("offers the customers table back when the tour needs it", () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Data");
   click("Remove");
   goTo("Ask");
@@ -87,7 +87,7 @@ it("offers the customers table back when the tour needs it", () => {
 });
 
 it("the sample opens on its first problem, with the rows and the cleaned result in place", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   expect(await problem("12 blank cells in channel")).toBeTruthy();
   const rows = () => within(screen.getByRole("region", { name: "12 blank cells in channel" })).getAllByRole("row").slice(1);
   expect(rows()).toHaveLength(12);
@@ -106,7 +106,7 @@ it("the sample opens on its first problem, with the rows and the cleaned result 
 });
 
 it("walks through the problems to the question box", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   const titles = [];
   while (screen.queryByRole("button", { name: "Next problem" })) {
     titles.push(document.activeElement.textContent);
@@ -121,7 +121,7 @@ it("walks through the problems to the question box", async () => {
 });
 
 it("filters the problems, and opens the first one left", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   const list = () => within(screen.getByRole("complementary", { name: "Problems in this file" })).getAllByRole("listitem");
   expect(list()).toHaveLength(7);
   click("Low 2");
@@ -137,7 +137,7 @@ it("filters the problems, and opens the first one left", async () => {
 });
 
 it("Edit in Ask runs the SQL there and puts it in the box", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   click("Cleaned result (192)");
   click("Edit in Ask");
   expect(screen.getByRole("heading", { name: "12 blank cells in channel: cleaned result" })).toBeTruthy();
@@ -147,7 +147,7 @@ it("Edit in Ask runs the SQL there and puts it in the box", async () => {
 });
 
 it("a mark on the whole sheet opens its problem", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Data");
   const sheet = within(screen.getByRole("region", { name: "Rows from your file" }));
   expect(screen.getByText("First 12 of 204 rows")).toBeTruthy();
@@ -179,7 +179,7 @@ it("a wrong address says so", () => {
 });
 
 it("takes a file dropped on any page, and starts over with it", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Summary");
   const target = screen.getByRole("contentinfo");
   fireEvent.dragOver(target, { dataTransfer: { types: ["text/plain"] } });
@@ -193,7 +193,7 @@ it("takes a file dropped on any page, and starts over with it", async () => {
 });
 
 it("runs a suggested join", () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Data");
   expect(screen.getByText(/98.5% of your rows find a match/)).toBeTruthy();
   click("Run join");
@@ -223,7 +223,7 @@ it("when the AI is missing, says so and keeps SQL working", async () => {
 });
 
 it("Insights keeps the quality results when the AI fails, and can try again", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Summary");
   expect(screen.getByText("59/100")).toBeTruthy();
   expect(screen.getByText(/^This sends Google Gemini .* first 5 rows/)).toBeTruthy();
@@ -263,7 +263,7 @@ it("Insights for a new file never shows the previous file's answer", async () =>
 });
 
 it("says what is wrong with a file it can't open", async () => {
-  const dropZone = screen.getByRole("button", { name: /Drop a CSV here/ });
+  const dropZone = screen.getByRole("button", { name: /Drop a CSV anywhere/ });
   fireEvent.drop(dropZone, { dataTransfer: { files: [csv("report.xlsx", "x")] } });
   expect((await screen.findByRole("alert")).textContent).toMatch(/"report.xlsx" isn't a CSV file/);
   upload(csv("empty.csv", "only,headers"));

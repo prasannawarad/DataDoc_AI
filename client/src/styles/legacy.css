@@ -120,14 +120,7 @@
 }
 
 
-.drop-zone {
-  transition: all 0.3s ease;
-}
 
-.drop-zone:hover {
-  border-color: var(--accent) !important;
-  background: rgba(31, 54, 224, 0.04) !important;
-}
 
 
 .dd-input {
@@ -184,124 +177,21 @@
   text-decoration: underline;
 }
 
-.dd-page-upload {
-  animation: fadeUp 0.5s ease;
-  max-width: 640px;
-  margin: 60px auto;
-}
 
-.dd-hero-wrap {
-  text-align: center;
-  margin-bottom: 40px;
-}
 
-.dd-hero-title {
-  
-  font-size: 36px;
-  font-weight: 800;
-  color: var(--text-bright);
-  line-height: 1.2;
-  margin-bottom: 12px;
-}
 
-.dd-hero-sub {
-  font-size: 15px;
-  color: var(--text);
-  max-width: 500px;
-  margin: 0 auto;
-  line-height: 1.6;
-}
 
-.dd-drop-zone {
-  border: 2px dashed var(--border2);
-  border-radius: 12px;
-  padding: 50px 20px;
-  text-align: center;
-  cursor: pointer;
-  margin-bottom: 14px;
-  width: 100%;
-  background: transparent;
-  
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
 
-.dd-sample {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 16px 20px;
-  margin-bottom: 30px;
-  background: var(--surface);
-  border: 1px solid rgba(31, 54, 224, 0.2);
-  border-radius: 10px;
-}
 
-.dd-sample-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-bright);
-  margin-bottom: 3px;
-}
 
-.dd-sample-desc {
-  font-size: 15px;
-  line-height: 1.5;
-}
 
-.dd-drop-icon {
-  font-size: 32px;
-  color: var(--accent);
-  margin-bottom: 12px;
-  opacity: 0.6;
-}
 
-.dd-drop-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-bright);
-  margin-bottom: 6px;
-}
 
-.dd-drop-hint {
-  font-size: 15px;
-  color: var(--text);
-}
 
-.dd-feature-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
 
-.dd-feature-card {
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
 
-.dd-feature-icon {
-  font-size: 18px;
-  color: var(--accent);
-  margin-bottom: 8px;
-  opacity: 0.8;
-}
 
-.dd-feature-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-bright);
-  margin-bottom: 3px;
-}
 
-.dd-feature-desc {
-  font-size: 14px;
-  color: var(--text);
-  line-height: 1.4;
-}
 
 .dd-page-animate {
   animation: fadeUp 0.4s ease;
@@ -1216,19 +1106,9 @@ textarea.dd-input {
     padding: 14px 14px 4px;
   }
 
-  .dd-page-upload {
-    margin: 24px auto;
-  }
 
-  .dd-hero-title {
-    font-size: 28px;
-  }
 
-  .dd-drop-zone {
-    padding: 32px 16px;
-  }
 
-  .dd-sample,
   .dd-ask-ai,
   .dd-tour-now,
   .dd-join {
