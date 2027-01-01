@@ -29,10 +29,11 @@ function averages(rows, profile) {
 
 /** Lowest to highest as a line, with the average where it falls: far to one side means a few values are extreme. */
 function Range({ min, max, average, column }) {
+  if (min === max) return `always ${formatNumber(min, column)}`;
   return (
     <>
       <span className="data-range" aria-hidden="true">
-        <i style={{ left: `${max > min ? ((average - min) / (max - min)) * 100 : 50}%` }} />
+        <i style={{ left: `${((average - min) / (max - min)) * 100}%` }} />
       </span>
       {formatNumber(min, column)} to {formatNumber(max, column)}, average {formatShort(average, column)}
     </>

@@ -181,6 +181,10 @@ it("wrong SQL stays in the box, with a way to fix it", () => {
   const alert = screen.getByRole("alert");
   expect(alert.textContent).toMatch(/This SQL didn't run. Unknown column "regoin".*Did you mean region/);
   expect(box().value).toBe("SELECT regoin FROM data");
+  goTo("Data");
+  expect(screen.queryByRole("alert")).toBeNull(); // It stays with the box it came from.
+  goTo("Ask");
+  fireEvent.keyDown(box(), { key: "Enter" });
   click("Change it to region");
   expect(box().value).toBe("SELECT region FROM data");
   expect(screen.queryByRole("alert")).toBeNull();

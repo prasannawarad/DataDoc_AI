@@ -67,7 +67,8 @@ function NothingYet() {
 }
 
 export function QueryPage() {
-  const { activeQuery, queryLoading } = useDataDoc();
+  const { activeQuery, queryLoading, failedSql, setError } = useDataDoc();
+  const hasFailedSql = useRef(false);
   const resultRef = useRef(null);
 
   // A new answer can land below the screen (small phones, long pages), so bring it into view.
@@ -75,6 +76,17 @@ export function QueryPage() {
     const top = resultRef.current?.getBoundingClientRect().top;
     if (top < 0 || top > window.innerHeight * 0.7) resultRef.current.scrollIntoView?.({ block: "start" });
   }, [activeQuery?.id]);
+
+  // The error belongs to this page's box, so it doesn't follow to the next page.
+  useEffect(() => {
+    hasFailedSql.current = Boolean(failedSql);
+  }, [failedSql]);
+  useEffect(
+    () => () => {
+      if (hasFailedSql.current) setError("");
+    },
+    [setError]
+  );
 
   return (
     <>

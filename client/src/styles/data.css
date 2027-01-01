@@ -167,9 +167,8 @@
   gap: 16px 40px;
 }
 .data-add {
-  padding: 24px 0;
+  padding: 24px 0 0;
   border-top: 2px solid var(--ink);
-  border-bottom: 1px solid var(--grid);
 }
 .data-add p,
 .data-second p {

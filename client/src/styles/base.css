@@ -295,6 +295,7 @@ h1:focus {
   font-weight: 600;
 }
 .strip--error .link {
+  flex: none;
   margin-left: auto;
 }
 
