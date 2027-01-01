@@ -66,7 +66,7 @@ export function ProblemSlip({ id, problem, place, onClose, onClean }) {
         <pre tabIndex={0}><code>{sql}</code></pre>
       </details>
       <button type="button" className="link" onClick={() => openSample({ problem: id })}>
-        {before ? "Open this in the app" : `See all ${count(found, "row")} in the app`}
+        {before ? "Open this in the app" : `See the ${count(found, "row")} in the app`}
       </button>
     </div>
   );

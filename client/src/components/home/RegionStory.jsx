@@ -20,8 +20,8 @@ const BARS = asWritten.rows.map((row, i) => {
 function BarName({ name, isMain, draw, delay }) {
   const text = name === null ? "blank" : showValue(name);
   const mark = name === null ? "box" : "caps";
-  if ((name !== null && isMain) || !draw) return <span className="marked">{text}</span>;
-  return <Marked mark={mark} seed={7} draw delay={delay}>{text}</Marked>;
+  if ((name !== null && isMain) || !draw) return <span className={`marked ${name === null ? "home-blank" : ""}`}>{text}</span>;
+  return <Marked mark={mark} seed={7} draw delay={delay} className={name === null ? "home-blank" : ""}>{text}</Marked>;
 }
 
 /** What the marks are worth: the same chart from the file as written, and cleaned. */
@@ -37,23 +37,25 @@ export function RegionStory() {
         <h2 id="home-story">One typo made North look best</h2>
         <p className="home-lead" role="status">
           {isClean
-            ? `Spellings joined, blank regions and the two orders priced 100 times too high left out: East leads, and North drops from ${averageOf(asWritten, "North")} to ${averageOf(cleaned, "NORTH")}.`
+            ? `With the spellings joined, and blank regions and two orders priced 100 times too high left out, East leads. North drops from ${averageOf(asWritten, "North")} to ${averageOf(cleaned, "NORTH")}.`
             : "One of its 47 orders is headphones at 14900 instead of 149. West and East are each split in two."}
         </p>
-        <Switch
-          label="Which data to use"
-          value={view}
-          onChange={setView}
-          options={[{ value: "asWritten", label: "As written" }, { value: "cleaned", label: "Cleaned", tone: "blue" }]}
-        />
       </div>
 
       <div>
-        <h3>Average order by region</h3>
+        <div className="home-chart-head">
+          <h3>Average order by region</h3>
+          <Switch
+            label="Which data to use"
+            value={view}
+            onChange={setView}
+            options={[{ value: "asWritten", label: "As written" }, { value: "cleaned", label: "Cleaned", tone: "blue" }]}
+          />
+        </div>
         <ul className="sr">
           {rows.map((r) => <li key={r.name}>{r.name === null ? "blank" : showValue(r.name)}: {r.average}, {r.orders} orders</li>)}
         </ul>
-        <div ref={ref} className={`home-regions ${isClean ? "home-regions--clean" : ""} ${seen ? "" : "home-regions--wait"}`} aria-hidden="true">
+        <div ref={ref} className={`home-regions ${isClean ? "home-regions--clean" : ""} ${seen || isClean ? "" : "home-regions--wait"}`} aria-hidden="true">
           {BARS.map((bar) => {
             const shown = isClean ? bar.after ?? bar : bar;
             const isGone = isClean && !(bar.after && bar.isMain);

@@ -5,8 +5,9 @@ import { ProblemSlip } from "./ProblemSlip.jsx";
 import { useIsPhone } from "./useHome.js";
 
 const { columns, rows, problems } = sample;
-const PHONE_COLUMNS = ["order_id", "region", "product", "quantity", "Unit Price"];
-const WIDE_ONLY = new Set(["order_date", "customer_id", "category"]); // Hidden on tablets by CSS.
+const PHONE_COLUMNS = ["region", "product", "quantity", "Unit Price"];
+/** Columns CSS hides when the notes need the room. */
+const HIDES = { order_date: "home-wide", customer_id: "home-wide", category: "home-wide", channel: "home-tablet", revenue: "home-tablet" };
 const NUMBERS = new Set(["quantity", "Unit Price", "revenue"]);
 const LETTERS = "ABCDEFGHIJ";
 const FIRST_MARK = 0.3; // Seconds until the pen starts, then between two rows.
@@ -100,13 +101,13 @@ export function SampleSheet() {
           <thead>
             <tr className="home-letters" aria-hidden="true">
               <td className="home-no" />
-              {shownColumns.map((c) => <td key={c} className={WIDE_ONLY.has(c) ? "home-wide" : ""}>{LETTERS[columns.indexOf(c)]}</td>)}
+              {shownColumns.map((c) => <td key={c} className={HIDES[c] ?? ""}>{LETTERS[columns.indexOf(c)]}</td>)}
               {!isPhone && <td />}
             </tr>
             <tr>
               <th scope="col" className="home-no"><span className="sr">Row </span>1</th>
               {shownColumns.map((c) => (
-                <th key={c} scope="col" data-column={c} className={`${NUMBERS.has(c) ? "n" : ""} ${WIDE_ONLY.has(c) ? "home-wide" : ""}`}>{c}</th>
+                <th key={c} scope="col" data-column={c} className={`${NUMBERS.has(c) ? "n" : ""} ${HIDES[c] ?? ""}`}>{c}</th>
               ))}
               {!isPhone && <th scope="col"><span className="sr">Note</span></th>}
             </tr>
@@ -114,11 +115,12 @@ export function SampleSheet() {
           <tbody>
             {rows.map((row, i) => {
               const isOpen = open?.line === row.line;
+              const next = rows.slice(i + 1).find((r) => !cleaned || r.problem !== cleaned);
               const classes = [
                 row.problem && "home-has",
                 isOpen && "home-lit",
                 row.problem && row.problem === cleaned && "home-gone",
-                rows[i + 1] && rows[i + 1].line !== row.line + 1 && "home-skip",
+                next && next.line !== row.line + 1 && "home-skip",
               ].filter(Boolean).join(" ");
               // The note is the button; a click anywhere on the row is a bigger target for the same thing.
               const onClick = row.problem && ((e) => {
@@ -132,7 +134,7 @@ export function SampleSheet() {
                   <tr data-line={row.line} className={hasNoteRow ? classes.replace("home-skip", "") : classes} onClick={onClick}>
                     <th scope="row" className="home-no"><div>{row.line}</div></th>
                     {shownColumns.map((c, j) => (
-                      <td key={c} className={`${NUMBERS.has(c) ? "n" : ""} ${WIDE_ONLY.has(c) ? "home-wide" : ""} ${row.marks?.[c] ? "hot" : ""}`}>
+                      <td key={c} className={`${NUMBERS.has(c) ? "n" : ""} ${HIDES[c] ?? ""} ${row.marks?.[c] ? "hot" : ""}`}>
                         <div><Cell row={row} column={c} /></div>
                         {j === 0 && row.marks?.["*"] && strikeWidth > 0 && (
                           <Ink type="strike" width={strikeWidth} height={38} seed={row.line} draw delay={startOf(row)} />

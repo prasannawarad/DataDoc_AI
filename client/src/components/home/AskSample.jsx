@@ -29,15 +29,14 @@ function ask(question) {
 function Months({ rows, y }) {
   const values = rows.map((r) => r[y]);
   const most = Math.max(...values);
-  const least = Math.min(...values);
   return (
     <ol className="home-months">
       {rows.map((r, i) => {
         const name = MONTHS[Number(r.month.slice(5, 7)) - 1];
-        const isNamed = r[y] === most || r[y] === least;
+        const isMost = r[y] === most;
         return (
           <li key={r.month} title={`${name}: ${formatNumber(r[y])}`}>
-            <span className={isNamed ? "" : "sr"}>{formatNumber(r[y])}</span>
+            <span className={isMost ? "" : "sr"}>{formatNumber(r[y])}</span>
             <i style={{ "--share": r[y] / most, animationDelay: `${i * 0.03}s` }} />
             <span aria-hidden="true">{name[0]}</span>
             <span className="sr">{name}</span>
