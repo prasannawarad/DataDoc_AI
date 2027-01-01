@@ -6,12 +6,12 @@ import { getSampleCustomersCsv, getSampleOrdersCsv, SAMPLE_CUSTOMERS_FILE_NAME, 
 import { executeQuery } from "../../lib/sqlEngine.js";
 import { formatNumber } from "../../lib/values.js";
 import { MarkedTable } from "../common/MarkedTable.jsx";
-import { useOpenSample, useSeen } from "./useHome.js";
+import { useOpenSample } from "./useHome.js";
 
 const QUESTIONS = ["monthly", "segments", "outliers"].map((id) => TOUR_QUESTIONS.find((q) => q.id === id));
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-let tables; // Made when the first question is asked, not before the page can show.
+let tables; // Made after the page has painted once.
 function ask(question) {
   tables ??= {
     orders: buildDataset(getSampleOrdersCsv(), SAMPLE_FILE_NAME),
@@ -83,29 +83,30 @@ function Answer({ answer }) {
 
 /** Three of the tour's questions. Unlike the sheet above, these run when asked. */
 export function AskSample() {
-  const [ref, seen] = useSeen();
   const [answer, setAnswer] = useState(null);
+  const [hasAsked, setHasAsked] = useState(false); // The first answer comes by itself, so it isn't announced.
   const openSample = useOpenSample();
 
-  useEffect(() => {
-    if (seen) setAnswer((old) => old ?? ask(QUESTIONS[0]));
-  }, [seen]);
+  useEffect(() => setAnswer(ask(QUESTIONS[0])), []);
 
   return (
-    <section ref={ref} className="home-section home-ask on-blue" aria-labelledby="home-ask">
+    <section className="home-section home-ask on-blue" aria-labelledby="home-ask">
       <div>
         <h2 id="home-ask">Then ask it something</h2>
         <ul className="home-questions">
           {QUESTIONS.map((q) => (
             <li key={q.id}>
-              <button type="button" aria-pressed={answer?.question === q} onClick={() => setAnswer(ask(q))}>{q.question}</button>
+              <button type="button" aria-pressed={answer?.question === q} onClick={() => {
+                setHasAsked(true);
+                setAnswer(ask(q));
+              }}>{q.question}</button>
             </li>
           ))}
         </ul>
         <p>These run without AI. In the app you write SQL, or ask in plain English and Google Gemini writes the SQL.</p>
         <button type="button" className="link" onClick={() => openSample({ page: ROUTES.QUERY })}>Ask your own question</button>
       </div>
-      <div className="home-answer" role="region" aria-label="Answer" aria-live="polite">
+      <div className="home-answer" role="region" aria-label="Answer" aria-live={hasAsked ? "polite" : "off"}>
         {answer && <Answer key={answer.question.id} answer={answer} />}
       </div>
     </section>

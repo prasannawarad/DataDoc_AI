@@ -8,7 +8,7 @@ const isTyping = (el) => el?.closest?.("input, textarea, select, [contenteditabl
 
 /** Says where "Run" sends the text, while it is being typed. */
 function WhereItGoes({ mode, secondTable }) {
-  const sends = `${SENDS.query}${secondTable ? ", from both tables" : ""}`;
+  const sends = `${SENDS.query}${secondTable ? `, for both tables. The second one is called ${secondTable.name}` : ""}`;
   const names = (
     <>
       <code>data</code>
@@ -19,10 +19,10 @@ function WhereItGoes({ mode, secondTable }) {
     return <><strong>This is SQL.</strong> It runs in your browser. Nothing is sent.</>;
   }
   if (mode === "almost") {
-    return <><strong>Almost SQL.</strong> SELECT … FROM <code>data</code> runs in your browser. As it is now, this goes to Google Gemini as a question, with {sends.replace("your question, plus ", "")}.</>;
+    return <><strong>Almost SQL.</strong> SELECT … FROM <code>data</code> runs in your browser. As it is now, this goes to Google Gemini as a question, with {sends.replace("your question, ", "")}.</>;
   }
   if (mode === "question") {
-    return <><strong>This is a question.</strong> It sends Google Gemini {sends}. Gemini writes the SQL, which then runs in your browser.</>;
+    return <><strong>This is a question.</strong> It sends Google Gemini {sends}. Gemini writes the SQL, which runs in your browser.</>;
   }
   return <>SQL runs in your browser, and your {secondTable ? "tables are" : "table is"} called {names}. A question in plain English goes to Google Gemini, with column names and a few example values.</>;
 }

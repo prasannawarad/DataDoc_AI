@@ -11,10 +11,17 @@ const MAX_BARS = 30;
 export function Averages({ onRunQuery, onOpenIssue }) {
   const { csvData, columns, columnProfile, qualityReport } = useDataDoc();
   const numbers = columnProfile.filter((p) => p.type === "number" && (p.role === "measure" || p.role === "currency"));
-  const [x, setX] = useState(() => (columnProfile.find((p) => p.role === "categorical") ?? columnProfile[0]).column);
   const [y, setY] = useState(() => (numbers.find((p) => p.role === "currency") ?? numbers[0])?.column);
+  const [chosenX, setX] = useState(null);
+  const groups = columnProfile.filter((p) => p.column !== y && p.distinctCount > 0);
+  // Without a choice: a category, or else the column with the fewest different values.
+  const x = (
+    groups.find((p) => p.column === chosenX) ??
+    groups.find((p) => p.role === "categorical") ??
+    [...groups].sort((a, b) => a.distinctCount - b.distinctCount)[0]
+  )?.column;
 
-  const sql = y && `SELECT ${quoteIdent(x)}, AVG(${quoteIdent(y)}) AS average FROM data GROUP BY ${quoteIdent(x)} ORDER BY COUNT(*) DESC LIMIT ${MAX_BARS}`;
+  const sql = y && x && `SELECT ${quoteIdent(x)}, AVG(${quoteIdent(y)}) AS average FROM data GROUP BY ${quoteIdent(x)} ORDER BY COUNT(*) DESC LIMIT ${MAX_BARS}`;
   const result = useMemo(() => sql && executeQuery(csvData, columns, sql), [csvData, columns, sql]);
   const title = `Average ${y} by ${x}`;
   const config = useMemo(() => ({ x_column: result?.columns[0], y_column: result?.columns[1], title }), [result, title]);
@@ -36,8 +43,8 @@ export function Averages({ onRunQuery, onOpenIssue }) {
         <label>
           by{" "}
           <select className="select" value={x} onChange={(e) => setX(e.target.value)}>
-            {columns.map((c) => (
-              <option key={c}>{c}</option>
+            {groups.map((p) => (
+              <option key={p.column}>{p.column}</option>
             ))}
           </select>
         </label>

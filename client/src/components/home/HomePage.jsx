@@ -68,8 +68,8 @@ export function HomePage() {
           </tbody>
         </table>
         <p className="home-small">
-          Both AI requests also carry the number of rows, each column&apos;s type and how many different values it has. They are
-          sent only when you ask.
+          An AI request is sent only when you ask. With two files open, a question also sends the second one&apos;s name and
+          columns.
         </p>
       </section>
 

@@ -18,7 +18,7 @@ import {
   SAMPLE_CUSTOMERS_FILE_NAME,
   SAMPLE_FILE_NAME,
 } from "../lib/sampleData.js";
-import { insightsPayload } from "../lib/aiPayload.js";
+import { insightsPayload, sendableIssues } from "../lib/aiPayload.js";
 import { cleanInsights, isEmptyReport } from "../lib/insightsAnswer.js";
 import { rankIssues, getColumnsUsedInQueries } from "../lib/issueRanking.js";
 
@@ -168,7 +168,7 @@ export function DataDocProvider({ children }) {
 
   /** What the summary sends to the AI. The Summary page can show it. */
   const summaryRequest = useCallback(() => {
-    const rankedIssues = rankIssues(qualityReport.issues, { columnsUsedInQueries: getColumnsUsedInQueries(queryHistory) });
+    const rankedIssues = rankIssues(sendableIssues(qualityReport.issues, columns), { columnsUsedInQueries: getColumnsUsedInQueries(queryHistory) });
     const table = { name: "data", rows: csvData, columns, columnTypes };
     return { rankedIssues, payload: insightsPayload(table, { score: qualityReport.score, rankedIssues }) };
   }, [csvData, columns, columnTypes, qualityReport, queryHistory]);

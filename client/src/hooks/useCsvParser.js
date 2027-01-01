@@ -16,15 +16,18 @@ export function useCsvParser({ onDataset, onError }) {
   }, []);
 
   const readFile = useCallback(
-    async (file, options) => {
+    async (file, { others = [], ...options } = {}) => {
       const read = ++latestRead.current;
       setReadingFile({ name: file.name, size: file.size });
       onError("");
       try {
         const dataset = await openCsv(file, "data", options);
         if (read !== latestRead.current) return;
-        onDataset(dataset);
-        if (!options?.delimiter) navigate(ROUTES.EXPLORE); // Reading the same file again stays on the page.
+        const left = others.map((f) => f.name).join(", ");
+        // One file opens in place of the last. The Data page has the place for another one.
+        const notes = left ? [`Only ${file.name} was opened, not ${left}. You can add a second file on the Data page.`, ...dataset.notes] : dataset.notes;
+        onDataset({ ...dataset, notes });
+        if (!options.delimiter) navigate(ROUTES.EXPLORE); // Reading the same file again stays on the page.
       } catch (err) {
         if (read === latestRead.current) onError(err.message);
       } finally {
@@ -46,8 +49,8 @@ export function useCsvParser({ onDataset, onError }) {
   const handleDrop = useCallback(
     (e) => {
       e.preventDefault();
-      const file = e.dataTransfer.files?.[0];
-      if (file) readFile(file);
+      const [file, ...others] = e.dataTransfer.files ?? [];
+      if (file) readFile(file, { others });
     },
     [readFile]
   );

@@ -39,6 +39,7 @@ export function OpenProblem({ issue, table, columnProfile, position, total, onNe
   const view = useMemo(() => tryView(issue, table, { cleaned }), [issue, table, cleaned]);
   const rowCount = table.rows.length;
   const left = rowsLeft(issue, rowCount);
+  const showsRows = words.view === "The rows" || words.view === "The repeats"; // And not a list of values.
   const sql = cleaned ? issue.sql : issue.viewSql;
 
   const editInAsk = () => {
@@ -73,7 +74,7 @@ export function OpenProblem({ issue, table, columnProfile, position, total, onNe
             value={cleaned ? "cleaned" : "asIs"}
             onChange={(v) => setCleaned(v === "cleaned")}
             options={[
-              { value: "asIs", label: left === null || words.view !== "The rows" ? words.view : `${words.view} (${issue.affectedRows.toLocaleString("en-US")})` },
+              { value: "asIs", label: left === null || !showsRows ? words.view : `${words.view} (${issue.affectedRows.toLocaleString("en-US")})` },
               { value: "cleaned", label: left === null ? words.fix : `${words.fix} (${left.toLocaleString("en-US")})`, tone: "blue" },
             ]}
           />
@@ -97,7 +98,7 @@ export function OpenProblem({ issue, table, columnProfile, position, total, onNe
               rows={view.rows}
               sourceColumns={view.sourceColumns}
               numbers={view.numbers}
-              numbersLabel={words.view === "The rows" ? linesName(table.rowLines) : `in ${linesName(table.rowLines)}s`}
+              numbersLabel={showsRows ? linesName(table.rowLines) : `in ${linesName(table.rowLines)}s`}
               marks={view.marks}
               total={view.total}
               firstRows={FIRST_ROWS}
@@ -106,6 +107,7 @@ export function OpenProblem({ issue, table, columnProfile, position, total, onNe
               label={cleaned ? `Cleaned result: ${words.title}` : words.title}
             />
           )}
+          {!cleaned && words.rowsNote && <p className="pb-note">{words.rowsNote}</p>}
         </div>
       )}
 

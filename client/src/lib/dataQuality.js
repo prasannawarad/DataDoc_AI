@@ -15,6 +15,8 @@
 import { hasLeadingZero, isIdName, isMissing, isSplitDate, isYearName, rowKey, toNumber } from "./values.js";
 import { quoteIdent } from "./sqlParser.js";
 
+const MAX_QUOTE = 80; // A description goes into the report and, if asked for, to the AI.
+const cutQuote = (v) => (v.length > MAX_QUOTE ? `${v.slice(0, MAX_QUOTE)}…` : v);
 const percent = (count, total) => parseFloat(((count / total) * 100).toFixed(1));
 
 /** What each problem takes off the score of 100. */
@@ -97,7 +99,7 @@ export function detectMixedDates(mixedDates, total) {
       rowCount: count,
       pct: percent(count, total),
       severity: 'high',
-      label: `"${column}" mixes day-first and month-first dates (${conflict[0]} and ${conflict[1]})`,
+      label: `"${column}" mixes day-first and month-first dates (${conflict.map(cutQuote).join(' and ')})`,
       viewQuery: `SELECT ${name}, COUNT(*) AS row_count FROM data GROUP BY ${name} ORDER BY COUNT(*) DESC`,
       note: 'Left as written and treated as text, because 03/04/2024 could be either',
       rule: { example: conflict }
@@ -117,7 +119,7 @@ export function detectLeadingZeros(data, columnTypes) {
       rowCount: found.length,
       pct: percent(found.length, data.length),
       severity: 'low',
-      label: `${found.length} number${found.length === 1 ? '' : 's'} in "${col}" with a zero in front (e.g. "${found[0].trim()}")`,
+      label: `${found.length} number${found.length === 1 ? '' : 's'} in "${col}" with a zero in front (e.g. "${cutQuote(found[0].trim())}")`,
       viewQuery: `SELECT * FROM data WHERE TYPEOF(${name}) = 'number' AND TRIM(${name}) LIKE '0_%' AND ${name} NOT LIKE '%.%' AND ${name} NOT LIKE '%e%'`,
       note: 'It may be a typo, or a code among the numbers'
     };
@@ -174,7 +176,7 @@ export function detectTypeIssues(data, columnTypes) {
       const bad = data.map(r => r[col]).filter(isNotNumber);
       if (!bad.length) return null;
       const pct = percent(bad.length, data.length);
-      const examples = [...new Set(bad)].slice(0, 3).join('", "');
+      const examples = [...new Set(bad)].slice(0, 3).map(cutQuote).join('", "');
       const name = quoteIdent(col);
       return {
         type: 'type_mismatch',
@@ -265,7 +267,7 @@ export function detectInconsistentCategories(data, stringColumns) {
     const counts = new Map();
     data.forEach(r => counts.set(r[col], (counts.get(r[col]) ?? 0) + 1));
     const usualFirst = inconsistent.map(s => [...s].sort((a, b) => counts.get(b) - counts.get(a)));
-    const example = inconsistent[0].slice(0, 2).map(v => `"${v}"`).join(' vs ');
+    const example = inconsistent[0].slice(0, 2).map(v => `"${cutQuote(v)}"`).join(' vs ');
     const name = quoteIdent(col);
     const clean = `LOWER(TRIM(${name}))`;
     return [{

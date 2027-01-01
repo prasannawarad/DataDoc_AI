@@ -1,5 +1,7 @@
+// The AI sometimes adds simple formatting. Anything else between < and > is its text, such as "a < b".
+const FORMATTING = /<\/?(b|strong|i|em|u|code|p|br|ul|ol|li)\s*\/?>/gi;
 const list = (v) => (Array.isArray(v) ? v : []);
-const text = (v) => (typeof v === "string" ? v.replace(/<[^>]*>/g, "").trim() : "");
+const text = (v) => (typeof v === "string" ? v.replace(FORMATTING, "").trim() : "");
 const texts = (v) => list(v).map(text).filter(Boolean);
 
 /**

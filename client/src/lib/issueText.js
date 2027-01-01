@@ -27,6 +27,7 @@ const NOT_CHANGED = "Your file isn't changed.";
  *   reason       why it matters. Better with facts from issueFacts(), but true without them
  *   mark, says   the shape drawn on a cell (see ink.js), and what a screen reader hears there
  *   view         the name of the first view: "The rows", or "The values" where the query counts values
+ *   rowsNote     what else is among the rows shown, if anything
  *   sqlNote      how the first view differs from the bare result of its query, if it does
  *   fix, fixNote the name of the cleaned view and what it leaves out. Missing when there is no safe query
  */
@@ -44,6 +45,8 @@ const KINDS = {
   duplicates: ({ affectedRows: n }) => ({
     title: n === 1 ? "1 row repeats another row" : `${count(n, "row")} repeat another row`,
     reason: "Every cell is the same, so totals and counts would include them again.",
+    view: "The repeats",
+    rowsNote: "Each repeat is shown under the row it copies.",
     sqlNote: "The query lists each repeated row once, with a count. The table above shows every copy.",
     mark: "strike",
     says: "repeats an earlier row",
@@ -120,7 +123,7 @@ export const rowsLeft = ({ issue, affectedRows }, rowCount) => (FIXABLE_ROWS.has
 /**
  * @param issue  from runQualityChecks()
  * @param facts  from issueFacts(), for a more exact reason. Optional
- * @returns {{ title, reason, technical, mark, says, view, sqlNote?, fix?, fixNote? }}
+ * @returns {{ title, reason, technical, mark, says, view, rowsNote?, sqlNote?, fix?, fixNote? }}
  */
 export function plainIssue(issue, facts = {}) {
   const column = issue.column.length > MAX_NAME ? `${issue.column.slice(0, MAX_NAME).trim()}…` : issue.column;

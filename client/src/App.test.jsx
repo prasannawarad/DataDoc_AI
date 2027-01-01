@@ -71,6 +71,11 @@ it("home: a marked row says why, shows the cleaned result and takes it back", as
   await waitFor(() => expect(document.activeElement.textContent).toBe("Undo"));
   click("Undo");
   expect(sheet().getByRole("status").textContent).toMatch(/^Click a red mark/);
+  // Row 150 isn't the first row with its problem. Undo goes back to it, not to the first.
+  fireEvent.click(sheet().getByRole("button", { name: /Row 150/ }));
+  click("Show it without those rows");
+  click("Undo");
+  expect(document.activeElement.textContent).toMatch(/Row 150/);
 });
 
 it("home: a mark opens its problem in the app", async () => {
@@ -153,7 +158,7 @@ it("the line under the box says where the text will go", async () => {
   type("SELECT * FROM dta");
   expect(line()).toMatch(/Almost SQL.*goes to Google Gemini as a question/);
   type("Which region sells most?");
-  expect(line()).toMatch(/sends Google Gemini your question, plus column names and up to 3 example values.*from both tables/);
+  expect(line()).toMatch(/sends Google Gemini your question, the number of rows, and for the first 60 columns.*up to 3 examples, for both tables. The second one is called customers/);
   const details = screen.getByText("See exactly what is sent").closest("details");
   details.open = true;
   fireEvent(details, new Event("toggle"));
@@ -199,6 +204,80 @@ it("a query that finds nothing leads to the values that are there", () => {
   click("See what is in region");
   expect(answerTitle()).toBe("What is in region?");
   expect(screen.getByText("(blank)")).toBeTruthy();
+});
+
+it("SQL runs while the AI works on a question", async () => {
+  fetch.mockImplementation(() => new Promise(() => {}));
+  askSample();
+  ask("How many orders?");
+  await screen.findByText(/Gemini is writing/);
+  ask("SELECT COUNT(*) AS n FROM data");
+  expect(screen.getByText("204")).toBeTruthy();
+  expect(screen.getByText(/Gemini is writing/)).toBeTruthy();
+});
+
+it("a suggested question takes the place of the one the AI was working on", async () => {
+  const asked = [];
+  fetch.mockImplementation(async (url, { body, signal }) => {
+    if (url.endsWith("/insights")) return answer({ summary: "S", suggested_queries: ["How many orders?"] });
+    asked.push({ question: JSON.parse(body).question, signal });
+    return asked.length === 1 ? new Promise(() => {}) : answer({ sql: "SELECT COUNT(*) AS n FROM data" });
+  });
+  askSample();
+  ask("Something slow");
+  goTo("Summary");
+  click("Write AI summary");
+  fireEvent.click(await screen.findByRole("button", { name: "How many orders?" }));
+  expect(await screen.findByRole("heading", { name: "How many orders?" })).toBeTruthy();
+  expect(asked.map((a) => a.question)).toEqual(["Something slow", "How many orders?"]);
+  expect(asked[0].signal.aborted).toBe(true);
+});
+
+it("shows Gemini's SQL when it doesn't run, to correct it", async () => {
+  fetch.mockImplementation(async () => answer({ sql: "SELECT regoin FROM data" }));
+  askSample();
+  ask("Which regions?");
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toMatch(/Gemini's SQL didn't run.*Unknown column "regoin"/);
+  expect(within(alert).getByLabelText("The SQL Gemini wrote").textContent).toBe("SELECT regoin FROM data");
+  click("Change it to region");
+  expect(box().value).toBe("SELECT region FROM data");
+});
+
+it("a result column can have any name", () => {
+  askSample();
+  ask("SELECT COUNT(*) AS constructor, region AS toString FROM data GROUP BY region");
+  expect(answerTitle()).toBe("What your SQL found");
+  ask("SELECT COUNT(*) AS constructor FROM data");
+  expect(screen.getByText("204").tagName).toBe("DD");
+});
+
+it("the keyboard goes to the new page's title when the button that led there is gone", async () => {
+  click("Try the sample file");
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })));
+  goTo("Data");
+  click(/^west ?, spelled differently from most/, within(screen.getByRole("region", { name: "Rows from your file" })));
+  expect(document.activeElement.textContent).toBe("Same region, different spelling");
+});
+
+it("opens one of two dropped files, and says so", async () => {
+  fireEvent.drop(document.body, { dataTransfer: { types: ["Files"], files: [csv("a.csv", "a\n1\n"), csv("b.csv", "b\n1\n")] } });
+  expect(await screen.findByText(/Only a.csv was opened, not b.csv/)).toBeTruthy();
+});
+
+it("averages start on two different columns", async () => {
+  upload(csv("n.csv", "a,b\n1.5,2.5\n3.5,4.5\n"));
+  await problem("Nothing to mark");
+  goTo("Data");
+  const [y, x] = ["Average", "by"].map((name) => screen.getByLabelText(new RegExp(`^${name}`)).value);
+  expect([y, x]).toEqual(["a", "b"]);
+});
+
+it("the repeats are counted without the rows they copy", () => {
+  click("Try the sample file");
+  click(/^4 rows repeat another row/);
+  expect(screen.getByRole("button", { name: "The repeats (4)" })).toBeTruthy();
+  expect(screen.getByText("Each repeat is shown under the row it copies.")).toBeTruthy();
 });
 
 it("waits for the AI without blocking the page", async () => {

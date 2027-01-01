@@ -206,3 +206,6 @@ export function rowKey(values) {
 export function showValue(v) {
   return String(v).replace(/^\s+|\s+$/g, (spaces) => "␣".repeat(spaces.length));
 }
+
+/** The file's column a result column comes from (see executeQuery()), or its own name. A column can be called "constructor". */
+export const sourceOf = (sourceColumns, column) => (Object.hasOwn(sourceColumns, column) ? sourceColumns[column] : column);

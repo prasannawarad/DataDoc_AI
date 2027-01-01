@@ -1,5 +1,5 @@
 /** Turns a query result into Plotly input, in the app's own look. Pure functions. */
-import { formatShort, isMissing, isYearName, showValue, toDate, toNumber } from "./values.js";
+import { formatShort, isMissing, isYearName, showValue, sourceOf, toDate, toNumber } from "./values.js";
 import { PIE_COLORS, THEME } from "../styles/theme.js";
 
 export const CHART_TYPES = ["bar", "line", "scatter", "pie"];
@@ -37,7 +37,7 @@ export function chartKind({ rows }, type, { y_column }) {
  */
 export function buildChart(result, type, { x_column, y_column }, { width = 700, maxBars = FIRST_BARS } = {}) {
   const isNarrow = width < 480;
-  const source = (column) => result.sourceColumns?.[column] ?? column;
+  const source = (column) => sourceOf(result.sourceColumns ?? {}, column);
   const kind = chartKind(result, type, { y_column });
   const rows = kind === "bar" ? result.rows.slice(0, maxBars) : result.rows;
   const names = rows.map((r) => nameOf(r[x_column]));

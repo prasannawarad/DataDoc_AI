@@ -14,6 +14,7 @@ function buildApiUrl(path) {
 }
 
 function parseJsonAnswer(text) {
+  if (typeof text !== "string") throw new AiError(UNREADABLE);
   const inside = text.match(/\{[\s\S]*\}/); // The AI sometimes wraps its JSON in ``` or a sentence.
   try {
     return JSON.parse(inside[0]);
@@ -22,7 +23,7 @@ function parseJsonAnswer(text) {
   }
 }
 
-/** Null if it isn't JSON: without a proxy, a static host answers with the app's own HTML page. */
+/** Null if it isn't JSON. */
 function readJson(text) {
   try {
     return JSON.parse(text);
@@ -35,7 +36,7 @@ function readJson(text) {
 async function askProxy(path, payload, signal) {
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   let res;
-  let body;
+  let text;
   try {
     res = await fetch(buildApiUrl(path), {
       method: "POST",
@@ -43,21 +44,25 @@ async function askProxy(path, payload, signal) {
       body: JSON.stringify(payload),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
-    body = readJson(await res.text());
+    text = await res.text();
   } catch {
     throw new AiError(timeout.aborted ? "The AI took too long to answer." : "The AI can't be reached right now.");
   }
+  const body = readJson(text);
+  // Without a proxy, a static host answers with its own page: with status 200, or 404 or 405.
+  const isNoProxy = [404, 405].includes(res.status) || (res.ok && /^\s*</.test(text));
   if (res.status === 429) throw new AiError("The AI's free limit is used up for now. Wait a minute, or come back tomorrow.");
   if (res.ok && body?.text) return parseJsonAnswer(body.text);
-  if (res.ok && body) throw new AiError("The AI sent back an empty answer. Try again.");
-  if (/not configured/i.test(body?.error)) throw new AiError(NOT_SET_UP);
+  if (isNoProxy || /not configured/i.test(body?.error)) throw new AiError(NOT_SET_UP);
+  if (res.ok && text.trim() && !body) throw new AiError(UNREADABLE);
+  if (res.ok) throw new AiError("The AI sent back an empty answer. Try again.");
   if (body?.error) throw new AiError(body.error);
-  if (res.status >= 500) throw new AiError("The AI can't be reached right now.");
-  throw new AiError(NOT_SET_UP);
+  if (res.status === 413) throw new AiError("That was too much to send to the AI at once.");
+  throw new AiError("The AI can't be reached right now.");
 }
 
 export function useGemini() {
-  const callGeminiJson = useCallback((payload) => askProxy("/api/query", payload), []);
+  const callGeminiJson = useCallback((payload, signal) => askProxy("/api/query", payload, signal), []);
   const callGeminiInsightsJson = useCallback((payload, signal) => askProxy("/api/insights", payload, signal), []);
   return { callGeminiJson, callGeminiInsightsJson };
 }

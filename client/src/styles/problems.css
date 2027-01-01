@@ -127,6 +127,10 @@
 .pb-notice {
   margin: 0 var(--edge);
 }
+.pb-note {
+  padding: 12px var(--edge) 0;
+  font-size: 15px;
+}
 .pb-empty {
   padding: 24px var(--edge);
   border-top: 3px solid var(--blue);

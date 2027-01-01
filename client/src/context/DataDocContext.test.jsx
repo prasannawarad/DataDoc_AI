@@ -101,6 +101,10 @@ it.each([
   ["the route is missing", async () => html(404), /isn't set up on this site/],
   ["the key is missing", async () => Response.json({ error: "Server is not configured with GEMINI_API_KEY." }, { status: 503 }), /isn't set up on this site/],
   ["the quota is used up", async () => html(429), /limit/],
+  ["the request is too big", async () => html(413), /too much to send/],
+  ["the answer is empty", async () => new Response(""), /empty answer/],
+  ["the answer is cut off", async () => new Response('{"text":"{'), /couldn't be read/],
+  ["the answer isn't text", async () => Response.json({ text: {} }), /couldn't be read/],
   ["the AI answers with prose", async () => Response.json({ text: "Sorry, no." }), /couldn't be read/],
 ])("explains it when %s, and SQL still works", async (_, reply, message) => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -197,7 +201,9 @@ it("keeps what was typed while the AI worked, and can stop waiting", async () =>
   expect(ctx).toMatchObject({ nlQuery: "And next?", queryLoading: false, activeQuery: { byAi: true } });
 
   await ask("Again?");
+  const { signal } = fetch.mock.calls[0][1];
   await act(async () => ctx.stopWaiting());
+  expect(signal.aborted).toBe(true); // So it doesn't use the quota for nothing.
   await act(async () => answer({ sql: "SELECT v FROM data" }));
   expect(ctx).toMatchObject({ nlQuery: "Again?", queryLoading: false, queryHistory: [{ question: "How many rows?" }] });
 });

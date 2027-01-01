@@ -14,15 +14,20 @@ export function useOpenSample() {
   };
 }
 
-/** [ref, seen]: true once the element has been on screen, for things that draw themselves there. */
+/** [ref, seen]: true once the element has been on screen, for marks that draw themselves there. Always true in print. */
 export function useSeen() {
   const ref = useRef(null);
   const [seen, setSeen] = useState(typeof IntersectionObserver === "undefined");
   useEffect(() => {
     if (seen) return undefined;
-    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setSeen(true), { threshold: 0.25 });
+    const show = () => setSeen(true);
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && show(), { threshold: 0.25 });
     observer.observe(ref.current);
-    return () => observer.disconnect();
+    window.addEventListener("beforeprint", show);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("beforeprint", show);
+    };
   }, [seen]);
   return [ref, seen];
 }

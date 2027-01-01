@@ -423,9 +423,6 @@
   height: 46px;
   background: var(--blue);
 }
-.home-regions--wait i {
-  width: 0;
-}
 .home-regions b {
   position: relative;
   grid-area: 1 / 2;

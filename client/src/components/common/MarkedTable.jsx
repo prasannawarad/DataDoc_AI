@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { formatNumber, isIdName, isMissing, showValue, toNumber } from "../../lib/values.js";
+import { formatNumber, isIdName, isMissing, showValue, sourceOf, toNumber } from "../../lib/values.js";
 import { Ink, Marked, useSize } from "./Ink.jsx";
 
 const MAX_CELL = 200; // Longer text is cut on screen.
@@ -123,7 +123,7 @@ export function MarkedTable({ columns, rows, label, numbers, numbersLabel = "row
                   {columns.map((c, j) => {
                     const mark = cells.get(`${i}|${c}`);
                     const blank = isMissing(row[c]) && !String(row[c] ?? "").trim();
-                    const text = blank ? "" : cellText(row[c], sourceColumns[c] ?? c);
+                    const text = blank ? "" : cellText(row[c], sourceOf(sourceColumns, c));
                     return (
                       <td key={c} className={`${isNumeric.has(c) ? "n" : ""} ${mark ? "hot" : ""}`}>
                         <span className="cell" title={text.length > 30 ? text.slice(0, MAX_TITLE) : undefined}>
@@ -153,7 +153,10 @@ export function MarkedTable({ columns, rows, label, numbers, numbersLabel = "row
             {total > shown.length ? `First ${shown.length} of ${total.toLocaleString("en-US")} rows` : `All ${total.toLocaleString("en-US")} rows`}
           </span>
           {shown.length < rows.length && (
-            <button type="button" className="link" onClick={() => setShowAll(true)}>
+            <button type="button" className="link" onClick={() => {
+              setShowAll(true);
+              scrollRef.current.focus({ preventScroll: true }); // This button goes away.
+            }}>
               {rows.length === total ? `Show all ${total}` : `Show ${rows.length}`}
             </button>
           )}

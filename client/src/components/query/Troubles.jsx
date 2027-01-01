@@ -18,9 +18,14 @@ export function SqlTrouble() {
   return (
     <div className="notice notice--error ask-trouble" role="alert">
       <p>
-        <strong>This SQL didn&apos;t run.</strong> {problem}
+        <strong>{failedSql.byAi ? "Gemini's SQL didn't run." : "This SQL didn't run."}</strong> {problem}
       </p>
       {hint && <p>{hint}</p>}
+      {failedSql.byAi && (
+        <pre tabIndex={0} aria-label="The SQL Gemini wrote">
+          <code>{failedSql.sql}</code>
+        </pre>
+      )}
       {(fix || nlQuery.trim() !== failedSql.sql.trim()) && (
         <button type="button" className="btn btn--small" onClick={() => edit(fix?.sql ?? failedSql.sql)}>
           {fix?.label ?? "Edit this SQL"}

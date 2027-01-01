@@ -46,6 +46,7 @@ export function SampleSheet() {
   const sheetRef = useRef(null);
   const undoRef = useRef(null);
   const undoneRef = useRef(null); // The line to go back to after Undo.
+  const cleanedFrom = useRef(null);
   const tableSize = useSize(sheetRef);
   const [strikeWidth, setStrikeWidth] = useState(0);
 
@@ -80,11 +81,12 @@ export function SampleSheet() {
     setOpen(null);
   };
   const clean = () => {
+    cleanedFrom.current = open.line;
     setCleaned(openRow.problem);
     setOpen(null);
   };
   const undo = () => {
-    undoneRef.current = rows.find((r) => r.problem === cleaned).line;
+    undoneRef.current = cleanedFrom.current;
     setCleaned(null);
   };
 

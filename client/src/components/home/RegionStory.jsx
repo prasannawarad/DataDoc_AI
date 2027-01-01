@@ -55,7 +55,7 @@ export function RegionStory() {
         <ul className="sr">
           {rows.map((r) => <li key={r.name}>{r.name === null ? "blank" : showValue(r.name)}: {r.average}, {r.orders} orders</li>)}
         </ul>
-        <div ref={ref} className={`home-regions ${isClean ? "home-regions--clean" : ""} ${seen || isClean ? "" : "home-regions--wait"}`} aria-hidden="true">
+        <div ref={ref} className={`home-regions ${isClean ? "home-regions--clean" : ""}`} aria-hidden="true">
           {BARS.map((bar) => {
             const shown = isClean ? bar.after ?? bar : bar;
             const isGone = isClean && !(bar.after && bar.isMain);

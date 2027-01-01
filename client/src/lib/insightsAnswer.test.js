@@ -21,6 +21,10 @@ it("matches advice to the issues by number", () => {
   ]);
 });
 
+it("keeps text between < and >", () => {
+  expect(cleanInsights({ summary: "<strong>a</strong> < b and c > d" }).summary).toBe("a < b and c > d");
+});
+
 it("knows an answer with nothing in it", () => {
   for (const answer of [{}, null, { findings: [5], summary: 1 }]) expect(isEmptyReport(cleanInsights(answer))).toBe(true);
   expect(isEmptyReport(cleanInsights({ findings: ["a"] }))).toBe(false);

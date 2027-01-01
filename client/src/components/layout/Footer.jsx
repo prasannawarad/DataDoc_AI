@@ -14,7 +14,7 @@ export function Footer() {
       <p>
         {isHome
           ? "The sample file is made up, with the mistakes put in on purpose."
-          : "Files are read in your browser. The optional AI features send Google Gemini column names, a few example values and, for the summary, the first 5 rows."}
+          : "Files are read in your browser. AI is optional: a question sends Google Gemini the question, column names and a few example values. A summary sends those columns too, with the first 5 rows and the problems found."}
       </p>
     </footer>
   );

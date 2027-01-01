@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import { ROUTES } from "./constants.js";
 import { DataDocProvider, useDataDoc } from "./context/DataDocContext.jsx";
@@ -47,6 +47,18 @@ export function AppShell() {
     window.scrollTo(0, 0);
   }, [pathname]);
 
+  // The button that led here is gone, so the keyboard and the screen reader go to the new page's title.
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    const main = document.getElementById("content");
+    if (document.activeElement?.closest(".tabs") || main.contains(document.activeElement)) return;
+    const title = main.querySelector("h1") ?? main;
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+  }, [pathname]);
+
   useEffect(() => {
     const page = TITLES[pathname];
     document.title = page && fileName ? `${page} in ${fileName} | DataDoc AI` : HOME_TITLE;
@@ -59,7 +71,7 @@ export function AppShell() {
       <FileDrop />
       <ReadingStrip />
       {/* The Ask page shows SQL errors beside the box, with a way to fix them. */}
-      <ErrorBanner message={failedSql && pathname === ROUTES.QUERY ? "" : error} onDismiss={() => setError("")} />
+      <ErrorBanner message={failedSql && (failedSql.byAi || pathname === ROUTES.QUERY) ? "" : error} onDismiss={() => setError("")} />
 
       <main id="content" tabIndex={-1}>
         <ErrorBoundary key={pathname}>
