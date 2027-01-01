@@ -16,7 +16,7 @@ export const AiReport = forwardRef(function AiReport({ insights: { summary, key_
 
   return (
     <section className="sum-report" aria-labelledby="report-title" ref={ref} tabIndex={-1}>
-      <h2 className="sum-title" id="report-title">In words</h2>
+      <h2 className="sum-title" id="report-title">In Gemini&apos;s words</h2>
       {summary && <p className="sum-lead">{summary}</p>}
       {key_stats.length > 0 && (
         <dl className="sum-stats">

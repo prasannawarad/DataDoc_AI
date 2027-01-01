@@ -50,10 +50,11 @@ export function InsightsPage() {
   const reportRef = useRef(null);
   const seen = useRef(insights);
 
-  // The answer appears above the button that asked for it, so go there.
+  // The answer appears above the button that asked for it, so go there if it is out of sight.
   useEffect(() => {
     if (insights && insights !== seen.current) {
-      reportRef.current?.scrollIntoView?.({ block: "start" });
+      const top = reportRef.current.getBoundingClientRect().top;
+      if (top < 0 || top > window.innerHeight * 0.4) reportRef.current.scrollIntoView?.({ block: "start" });
       reportRef.current?.focus({ preventScroll: true });
     }
     seen.current = insights;
@@ -63,6 +64,12 @@ export function InsightsPage() {
     setOpenIssueId(id);
     navigate(ROUTES.EXPLORE);
   };
+  const contents = [
+    "the columns",
+    "the problems",
+    queryHistory.length > 0 && `your ${count(queryHistory.length, "query", "queries")} with the SQL`,
+    insights && "the AI summary",
+  ].filter(Boolean);
   const download = () => exportReport({ fileName, rowCount: csvData.length, columns, columnTypes, qualityReport, queryHistory, insights });
 
   return (
@@ -92,9 +99,8 @@ export function InsightsPage() {
 
       <section className="next-step sum-end" aria-label="The report">
         <p>
-          <strong>Take it with you.</strong> The report lists the columns, the problems
-          {queryHistory.length ? `, your ${count(queryHistory.length, "query", "queries")} with the SQL` : ""}
-          {insights ? " and the AI summary" : ""}. It is a Markdown text file, made in your browser.
+          <strong>Take it with you.</strong> The report has {contents.slice(0, -1).join(", ")} and {contents.at(-1)}. It is a Markdown text
+          file, made in your browser.
         </p>
         <div className="actions">
           <button type="button" className="btn btn--blue" onClick={download}>
