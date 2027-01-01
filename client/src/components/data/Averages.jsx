@@ -21,7 +21,7 @@ export function Averages({ onRunQuery, onOpenIssue }) {
     [...groups].sort((a, b) => a.distinctCount - b.distinctCount)[0]
   )?.column;
 
-  const sql = y && x && `SELECT ${quoteIdent(x)}, AVG(${quoteIdent(y)}) AS average FROM data GROUP BY ${quoteIdent(x)} ORDER BY COUNT(*) DESC LIMIT ${MAX_BARS}`;
+  const sql = y && x && `SELECT ${quoteIdent(x)}, AVG(${quoteIdent(y)}) AS average FROM data GROUP BY ${quoteIdent(x)} ORDER BY AVG(${quoteIdent(y)}) DESC LIMIT ${MAX_BARS}`;
   const result = useMemo(() => sql && executeQuery(csvData, columns, sql), [csvData, columns, sql]);
   const title = `Average ${y} by ${x}`;
   const config = useMemo(() => ({ x_column: result?.columns[0], y_column: result?.columns[1], title }), [result, title]);
@@ -59,8 +59,8 @@ export function Averages({ onRunQuery, onOpenIssue }) {
       )}
       <Chart key={sql} data={result} type="bar" config={config} />
       <p className="data-under">
-        {result.rows.length === MAX_BARS && <span>Only the {MAX_BARS} most common values are compared. </span>}
-        <button type="button" className="link" onClick={() => onRunQuery(sql, { question: title, explanation: "The most common values first." })}>
+        {result.rows.length === MAX_BARS && <span>These are the {MAX_BARS} highest. </span>}
+        <button type="button" className="link" onClick={() => onRunQuery(sql, { question: title, explanation: "The highest average first." })}>
           Open it in Ask, with the SQL
         </button>
       </p>

@@ -3,6 +3,7 @@ import { count, gradeLine, issueSize, plainIssue, SEVERITY_LABELS } from "../../
 import { Grade } from "../common/Grade.jsx";
 import { Ink } from "../common/Ink.jsx";
 
+const FEW = 10; // Up to here a phone shows the cards without the filter.
 const ICON = { width: 30, height: 20 };
 // These two are drawn below the text, so as icons they need the box to end higher.
 const iconHeight = (mark) => (mark === "caps" || mark === "wavy" || mark === "under" ? 8 : ICON.height);
@@ -28,15 +29,18 @@ export function ProblemList({ issues, summary, rowCount, severities, filter, onF
     <aside className="pb-margin" aria-label="Problems in this file">
       <div className="pb-score">
         <Grade score={summary.score} draw />
-        <p>
-          <strong>{count(issues.length, "problem")} found</strong>
-          <span className="pb-advice">{issues.length > 1 ? "Take them one at a time, the most important first. " : "Have a look at its rows. "}</span>
-          Your file is never changed.
-        </p>
+        <div>
+          <h2>{count(summary.total, "problem")} found</h2>
+          <span className="pb-advice">{summary.total > 1 ? "Take them one at a time, the most important first. " : "Have a look at its rows. "}</span>
+          <span className="pb-advice">Your file is never changed.</span>
+          <details className="pb-counted">
+            <summary>How it&apos;s counted</summary>
+            <span>{gradeLine(summary)}</span>
+          </details>
+        </div>
       </div>
-      <p className="pb-counted">How it adds up: {gradeLine(summary)}</p>
       {severities.length > 1 && (
-        <div className="pb-filter" role="group" aria-label="Filter by importance">
+        <div className={`pb-filter ${issues.length > FEW ? "" : "pb-filter--few"}`} role="group" aria-label="Filter by importance">
           {["all", ...severities].map((s) => (
             <button key={s} type="button" aria-pressed={filter === s} onClick={() => onFilter(s)}>
               {s === "all" ? `All ${issues.length}` : `${SEVERITY_LABELS[s]} ${summary[s]}`}
@@ -50,7 +54,7 @@ export function ProblemList({ issues, summary, rowCount, severities, filter, onF
           return (
             <li key={issue.id}>
               <button type="button" aria-current={issue.id === openId ? "true" : undefined} onClick={() => onOpen(issue.id)}>
-                <span className="pb-icon">
+                <span className={`pb-icon ${issue.severity === "info" ? "pb-icon--info" : ""}`}>
                   <Ink type={mark} width={ICON.width} height={iconHeight(mark)} seed={i + 9} inline />
                 </span>
                 <span>

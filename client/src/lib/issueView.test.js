@@ -119,13 +119,13 @@ describe("plainIssue", () => {
 
   it("says what is wrong in the sample", () => {
     expect(issuesOf(sample).map((i) => plainIssue(i).title)).toEqual([
-      "12 blank cells in channel",
-      "4 rows repeat another row",
-      "2 values in Unit Price are far from the rest",
-      "2 values in revenue are far from the rest",
+      "2 values in Unit Price look far too high",
+      "2 values in revenue look far too high",
       "Same region, different spelling",
-      "5 blank cells in region",
+      "4 rows repeat another row",
+      "12 blank cells in channel",
       "3 values in quantity aren't numbers",
+      "5 blank cells in region",
     ]);
     expect(words(sample, "outlier", "Unit Price").reason).toMatch(/^6400 and 14900 stand out: a typical value is 79\./);
     expect(words(sample, "inconsistent_categories").reason).toMatch(/^“West” and “west” count as different groups/);
@@ -159,11 +159,34 @@ describe("plainIssue", () => {
   });
 });
 
+describe("one row that ended early", () => {
+  // The last column is also blank in row 4, where the cell is there.
+  const d = buildDataset("a,b,c,d\nx,1,2,3\ny\nz,5,6,\nw,8,9,1\n", "a.csv");
+  it("is one problem, and only the other blank counts as a blank", () => {
+    expect(issuesOf(d).map((i) => plainIssue(i).title)).toEqual(["1 blank cell in d", "1 row has fewer cells than the header"]);
+  });
+  it("is shown among the blanks without a mark, and counted in what is left", () => {
+    const issue = find(d, "missing", "d");
+    const view = viewIssue(issue, d);
+    expect(view.numbers).toEqual([3, 4]);
+    expect(view.marks.map((m) => m.row)).toEqual([1]);
+    expect(plainIssue(issue).rowsNote).toMatch(/end early/);
+    expect(viewIssue(issue, d, { cleaned: true }).total).toBe(rowsLeft(issue, d.rows.length));
+  });
+});
+
+describe("joined spellings", () => {
+  it("are named the way most rows write them", () => {
+    const view = viewIssue(find(sample, "inconsistent_categories"), sample, { cleaned: true });
+    expect(view.names.map((n) => n ?? "")).toEqual(["West", "North", "South", "East", ""]);
+  });
+});
+
 describe("gradeLine", () => {
   it("adds up to the score", () => {
-    expect(gradeLine(sample.qualityReport.summary)).toBe("100, minus 7 for each medium problem (5) and 3 for each low one (2).");
+    expect(gradeLine(sample.qualityReport.summary)).toBe("100, less 5 medium problems × 7 and 2 low × 3 = 59.");
     expect(sample.qualityReport.score).toBe(100 - 5 * 7 - 2 * 3);
-    expect(gradeLine({ high: 9, medium: 1, low: 1 })).toBe("100, minus 15 for each high problem (9), 7 for each medium one (1) and 3 for each low one (1). It stops at 0.");
+    expect(gradeLine({ high: 9, medium: 1, low: 1, info: 2, score: 0 })).toBe("100, less 9 high problems × 15, 1 medium × 7 and 1 low × 3 = 0, the lowest there is.");
     expect(gradeLine({ high: 0, medium: 0, low: 0 })).toMatch(/nothing was taken off/);
   });
 });

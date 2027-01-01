@@ -91,8 +91,9 @@ function findDelimiter(text) {
 }
 
 /**
- * Returns { columns, rows, rowLines, delimiter, alsoFits, extraColumns, longLines, shortLines }. The last two hold file
- * line numbers, and rowLines the line each row starts on. Pass a delimiter to overrule the file's own and the search.
+ * Returns { columns, rows, rowLines, delimiter, alsoFits, extraColumns, longLines, shortLines, shortWidths }.
+ * longLines and shortLines hold file line numbers, shortWidths how many cells each short row has, and rowLines the line
+ * each row starts on. Pass a delimiter to overrule the file's own and the search.
  */
 export function parseCSV(rawText, chosenDelimiter) {
   const text = rawText.replace(/^\uFEFF/, "");
@@ -102,7 +103,7 @@ export function parseCSV(rawText, chosenDelimiter) {
   const { delimiter, alsoFits } = given ? { delimiter: given, alsoFits: [] } : findDelimiter(body);
 
   const [first, ...lines] = readRows(body, delimiter);
-  if (!lines.length) throw new Error("CSV must have at least a header and one data row.");
+  if (!lines.length) throw new Error("This file needs a row of column names and at least one row of data.");
   const headers = first.cells;
   // A delimiter at the end of every line makes a last column with no name and no data.
   while (headers.length > 1 && !headers.at(-1).trim() && lines.every(({ cells }) => !cells[headers.length - 1])) headers.pop();
@@ -111,6 +112,7 @@ export function parseCSV(rawText, chosenDelimiter) {
   const offset = named ? 1 : 0;
   const longLines = [];
   const shortLines = [];
+  const shortWidths = [];
   let extraCount = 0;
   for (const { cells, line } of lines) {
     while (cells.length > width && !cells.at(-1).trim()) cells.pop();
@@ -119,10 +121,13 @@ export function parseCSV(rawText, chosenDelimiter) {
       // A very long row keeps its tail together in the last extra column.
       if (cells.length > width + MAX_EXTRA_COLUMNS) cells.push(cells.splice(width + MAX_EXTRA_COLUMNS - 1).join(delimiter));
       extraCount = Math.max(extraCount, cells.length - width);
-    } else if (cells.length < width) shortLines.push(line + offset);
+    } else if (cells.length < width) {
+      shortLines.push(line + offset);
+      shortWidths.push(cells.length);
+    }
   }
   const columns = nameColumns([...headers, ...Array.from({ length: extraCount }, (_, i) => `extra_${i + 1}`)]);
   const rows = lines.map(({ cells }) => Object.fromEntries(columns.map((c, i) => [c, cells[i] ?? ""])));
   const rowLines = lines.map(({ line }) => line + offset);
-  return { columns, rows, rowLines, delimiter, alsoFits, extraColumns: columns.slice(width), longLines, shortLines };
+  return { columns, rows, rowLines, delimiter, alsoFits, extraColumns: columns.slice(width), longLines, shortLines, shortWidths };
 }

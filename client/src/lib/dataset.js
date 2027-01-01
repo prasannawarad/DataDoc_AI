@@ -56,7 +56,7 @@ export function buildDataset(text, fileName, tableName = "data", readNotes = [],
     rowLines, // The line of the file each row starts on.
     columns,
     columnTypes,
-    qualityReport: runQualityChecks(rows, columns, columnTypes, { ...shape, mixedDates }),
+    qualityReport: runQualityChecks(rows, columns, columnTypes, { ...shape, rowLines, mixedDates }),
     columnProfile,
   };
 }

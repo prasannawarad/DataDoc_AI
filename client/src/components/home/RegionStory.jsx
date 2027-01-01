@@ -8,6 +8,8 @@ import { useSeen } from "./useHome.js";
 const { asWritten, cleaned } = sample.regions;
 const keyOf = (name) => (name ?? "").trim().toUpperCase();
 const averageOf = (view, name) => Math.round(view.rows.find((r) => r.name === name).average);
+/** NORTH -> North: the spelling people know, not the one the query makes. */
+const nameOf = (name) => (name === null ? "blank" : showValue(asWritten.rows.find((r) => keyOf(r.name) === name)?.name ?? name));
 const MOST = asWritten.rows[0].average;
 
 // One bar per spelling. In the cleaned view the main spelling keeps its bar and the others slide into it.
@@ -53,7 +55,7 @@ export function RegionStory() {
           />
         </div>
         <ul className="sr">
-          {rows.map((r) => <li key={r.name}>{r.name === null ? "blank" : showValue(r.name)}: {r.average}, {r.orders} orders</li>)}
+          {rows.map((r) => <li key={r.name}>{isClean ? nameOf(r.name) : r.name === null ? "blank" : showValue(r.name)}: {r.average}, {r.orders} orders</li>)}
         </ul>
         <div ref={ref} className={`home-regions ${isClean ? "home-regions--clean" : ""}`} aria-hidden="true">
           {BARS.map((bar) => {

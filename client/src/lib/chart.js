@@ -18,6 +18,7 @@ const nameOf = (value) => (isMissing(value) ? "(blank)" : showValue(value));
 /** "avg_order by clean_region" -> "Avg order by clean region" */
 export function readable(text) {
   const words = text.replace(/_+/g, " ").trim();
+  if (words.length < 3) return words; // "n", "q1"
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 

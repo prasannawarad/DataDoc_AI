@@ -15,11 +15,11 @@ export function ProblemsPage() {
   const cameByNext = useRef(false);
   const table = useMemo(() => ({ rows: csvData, columns, rowLines }), [csvData, columns, rowLines]);
 
-  if (!issues.length) {
+  if (!summary.total) {
     return (
       <>
         <HowItWasRead />
-        <NothingToMark table={table} />
+        <NothingToMark table={table} notes={issues} />
       </>
     );
   }
@@ -32,7 +32,7 @@ export function ProblemsPage() {
   const open = (id, byNext = false) => {
     cameByNext.current = byNext;
     setOpenIssueId(id);
-    window.scrollTo(0, 0);
+    if (!byNext) window.scrollTo(0, 0); // OpenProblem goes to its own top: on a phone that is under the list.
   };
   const chooseFilter = (value) => {
     setSeverity(value);
@@ -59,8 +59,9 @@ export function ProblemsPage() {
           table={table}
           columnProfile={columnProfile}
           position={position + 1}
-          total={issues.length}
+          total={summary.total}
           focusTitle={cameByNext.current}
+          nextLabel={issues[position + 1]?.severity === "info" ? "Next: good to know" : "Next problem"}
           onNext={issues[position + 1] && (() => open(issues[position + 1].id, true))}
         />
       </div>

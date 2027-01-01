@@ -16,7 +16,7 @@ export function CountBars({ view }) {
         const row = view.rows[i];
         return (
           <div key={i} className={odd.has(i) ? "bars-odd" : ""}>
-            <span className="bars-name">{isMissing(row[name]) ? "(blank)" : showValue(row[name])}</span>
+            <span className="bars-name">{isMissing(row[name]) ? "(blank)" : showValue(view.names?.[i] ?? row[name])}</span>
             <span className="bars-bar" style={{ "--share": row[amount] / most }}>
               <i />
               {row[amount].toLocaleString("en-US")}

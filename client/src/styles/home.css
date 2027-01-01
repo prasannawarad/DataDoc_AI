@@ -74,7 +74,8 @@
 .home-grade-count {
   display: block;
   margin-top: 4px;
-  font-size: 24px; /* red on yellow is 4.2:1, enough from this size up */
+  font-size: 24px;
+  color: var(--ink);
   letter-spacing: 0;
 }
 
@@ -189,12 +190,18 @@
 .home-has {
   cursor: pointer;
 }
-.home-has:hover > :not(.home-no) {
-  background: var(--marker-light);
+@media (hover: hover) {
+  .home-has:hover > :not(.home-no) {
+    background: var(--marker-light);
+  }
 }
-.home-lit > :not(.home-no),
-.home-lit:hover > :not(.home-no) {
+.home-lit > :not(.home-no) {
   background: var(--marker);
+}
+@media (hover: hover) {
+  .home-lit:hover > :not(.home-no) {
+    background: var(--marker);
+  }
 }
 .home-lit > .home-no {
   background: var(--ink);
@@ -213,6 +220,8 @@
   border-radius: 4px;
   font: 600 18.5px/1 var(--hand);
   color: var(--red);
+  text-align: left;
+  white-space: normal;
   clip-path: inset(-6px 100% -6px 0);
   animation: home-write 0.5s linear forwards;
 }
@@ -227,11 +236,17 @@
   width: 34px;
   height: 20px;
 }
-.home-has:hover .home-note,
 .home-note[aria-expanded="true"] {
   --ink-colour: #fff;
   background: var(--red);
   color: #fff;
+}
+@media (hover: hover) {
+  .home-has:hover .home-note {
+    --ink-colour: #fff;
+    background: var(--red);
+    color: #fff;
+  }
 }
 /* A cleaned result: the rows close up */
 .home-sheet .home-gone > * {
@@ -463,8 +478,10 @@
   line-height: 1.2;
   letter-spacing: -0.015em;
 }
-.home-questions button:hover {
-  background: var(--blue-deep);
+@media (hover: hover) {
+  .home-questions button:hover {
+    background: var(--blue-deep);
+  }
 }
 .home-questions button[aria-pressed="true"] {
   background: var(--marker);
@@ -610,8 +627,10 @@
   border: 2px solid var(--marker);
   background: var(--blue);
 }
-.home-drop:hover {
-  background: var(--head);
+@media (hover: hover) {
+  .home-drop:hover {
+    background: var(--head);
+  }
 }
 .home-drop button {
   margin-top: 16px;
@@ -629,6 +648,12 @@
 }
 .home-drop p {
   margin-top: 6px;
+}
+.home-drop .home-what {
+  max-width: 56ch;
+  margin-top: 14px;
+  font-size: 15px;
+  color: var(--ink-2);
 }
 .home-no-file p {
   margin-bottom: 14px;
@@ -697,12 +722,14 @@
     padding-block: 56px;
   }
   .home-hero {
-    position: relative;
-    display: block;
+    grid-template-columns: minmax(min-content, 1fr) auto;
+    align-items: start;
+    gap: 0 8px;
     padding-block: 10px 18px;
     background-position: 0 8px, 27px 0;
   }
   .home-hero h1 {
+    grid-column: 1;
     max-width: 6.6em;
     font-size: clamp(42px, 12.6vw, 60px);
   }
@@ -726,11 +753,12 @@
     padding: 4px 0 0;
     font-size: 14.5px;
   }
+  .home-pitch {
+    grid-area: 2 / 1 / auto / -1;
+  }
   .home-grade {
-    position: absolute;
-    top: 16px;
-    right: 20px;
-    margin: 0;
+    grid-area: 1 / 2;
+    margin: 6px 4px 0 -60px;
   }
   .home-grade .grade {
     padding: 9px 8px 7px;
@@ -739,7 +767,6 @@
   .home-grade-count {
     margin-top: 1px;
     font-size: 13px;
-    color: var(--ink);
   }
   .home-strip {
     height: 40px;
@@ -805,10 +832,12 @@
     min-height: 44px;
     font-size: 18px;
   }
-  .home-has:hover .home-note:not([aria-expanded="true"]) {
-    --ink-colour: var(--red);
-    background: none;
-    color: var(--red);
+  @media (hover: hover) {
+    .home-has:hover .home-note:not([aria-expanded="true"]) {
+      --ink-colour: var(--red);
+      background: none;
+      color: var(--red);
+    }
   }
   .home-slip {
     position: fixed;

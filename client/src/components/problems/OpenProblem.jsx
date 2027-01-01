@@ -10,7 +10,7 @@ import { Switch } from "../common/Switch.jsx";
 import { CountBars } from "./CountBars.jsx";
 
 const FIRST_ROWS = 12; // So the SQL and the next step stay within reach.
-const NO_FIX = "There is no cleaned result for this one: only you can tell what was meant.";
+const NO_FIX = "We can't clean this one for you: only you know what was meant.";
 
 function tryView(issue, table, options) {
   try {
@@ -25,14 +25,17 @@ function tryView(issue, table, options) {
  * app's own engine, but don't enter the history: that is for questions people ask.
  * focusTitle: move the keyboard there, after "Next problem" replaced the page's content.
  */
-export function OpenProblem({ issue, table, columnProfile, position, total, onNext, focusTitle }) {
+export function OpenProblem({ issue, table, columnProfile, position, total, onNext, nextLabel, focusTitle }) {
   const { runSql, setNlQuery, queryInputRef } = useDataDoc();
   const navigate = useNavigate();
   const [cleaned, setCleaned] = useState(false);
   const titleRef = useRef(null);
+  const stepRef = useRef(null);
 
   useEffect(() => {
-    if (focusTitle) titleRef.current.focus({ preventScroll: true });
+    if (!focusTitle) return;
+    stepRef.current.scrollIntoView?.({ block: "start" });
+    titleRef.current.focus({ preventScroll: true });
   }, [focusTitle]);
 
   const words = useMemo(() => plainIssue(issue, issueFacts(issue, table, columnProfile)), [issue, table, columnProfile]);
@@ -56,8 +59,8 @@ export function OpenProblem({ issue, table, columnProfile, position, total, onNe
     <article className="pb-open" aria-labelledby="problem-title">
       <div className="pb-head">
         <div>
-          <p className="pb-step">
-            Problem {position} of {total}
+          <p className="pb-step" ref={stepRef}>
+            {issue.severity === "info" ? "Good to know" : `Problem ${position} of ${total}`}
           </p>
           <h1 id="problem-title" ref={titleRef} tabIndex={-1}>
             {words.title}
@@ -119,7 +122,7 @@ export function OpenProblem({ issue, table, columnProfile, position, total, onNe
         </div>
         {onNext ? (
           <button type="button" className="btn btn--blue" onClick={onNext}>
-            Next problem
+            {nextLabel}
           </button>
         ) : (
           <Link className="btn btn--blue" to={ROUTES.QUERY}>

@@ -18,10 +18,10 @@ it("every starter question runs on any file", () => {
 it("asks about the money column and the first category", () => {
   const { columnProfile } = buildDataset(getSampleOrdersCsv(), "t.csv");
   expect(getStarters(columnProfile).map((s) => s.question)).toEqual([
-    "How many rows are there for each region?",
+    "How many rows does each region have?",
     "What is the average Unit Price?",
     "Which region has the highest average Unit Price?",
     "How does Unit Price change month by month?",
-    "Which rows have the highest Unit Price?",
+    "What are the 10 highest values of Unit Price?",
   ]);
 });

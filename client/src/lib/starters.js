@@ -17,7 +17,7 @@ export function getStarters(columnProfile) {
   return [
     group && {
       id: "groups",
-      question: `How many rows are there for each ${short(group.column)}?`,
+      question: `How many rows does each ${short(group.column)} have?`,
       explanation: "Counts the rows of every value, the most common first.",
       sql: `SELECT ${g}, COUNT(*) AS row_count FROM data GROUP BY ${g} ORDER BY row_count DESC`,
     },
@@ -41,8 +41,8 @@ export function getStarters(columnProfile) {
     },
     number && {
       id: "highest",
-      question: `Which rows have the highest ${short(number.column)}?`,
-      explanation: "The ten highest, with every column.",
+      question: `What are the 10 highest values of ${short(number.column)}?`,
+      explanation: "The rows they are in, with every column.",
       sql: `SELECT * FROM data ORDER BY ${n} DESC LIMIT 10`,
     },
     { id: "first", question: "What do the first 10 rows look like?", explanation: "The rows as they are in the file.", sql: "SELECT * FROM data LIMIT 10" },

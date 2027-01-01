@@ -51,13 +51,17 @@ export function issueFacts(issue, table, columnProfile = []) {
 
 /**
  * Runs the issue's query and prepares it for MarkedTable.
- * @returns {{ rows, columns, sourceColumns, total, numbers, marks }}
+ * @returns {{ rows, columns, sourceColumns, total, numbers, marks, names? }}
  *   total: rows before cutting to MAX_ROWS. numbers: a file row number (or a short list of them) for each row, or null
  */
 export function viewIssue(issue, table, { cleaned = false } = {}) {
   const result = executeQuery(table.rows, table.columns, cleaned ? issue.sql : issue.viewSql);
   const shown = { ...result, rows: result.rows.slice(0, MAX_ROWS), total: result.rows.length, numbers: null, marks: [] };
-  if (cleaned) return shown;
+  if (cleaned) {
+    // The query's names are all in small letters. These are the spellings people know.
+    if (issue.issue === "inconsistent_categories") shown.names = usualNames(issue, table, shown);
+    return shown;
+  }
   if (issue.issue === "duplicates") return unfoldRepeats(issue, table, result);
 
   const isWholeRows = result.columns.length === table.columns.length && result.columns.every((c, i) => c === table.columns[i]);
@@ -71,6 +75,16 @@ export function viewIssue(issue, table, { cleaned = false } = {}) {
     ? marksFor([issue], { rows: shown.rows, columns: result.columns, rowLines: shown.numbers ?? [] })
     : [];
   return { ...shown, marks };
+}
+
+/** For the joined spellings: the most common spelling of each, in the order of the rows. */
+function usualNames({ column }, { rows }, shown) {
+  const keyOf = (v) => String(v ?? "").trim().toLowerCase();
+  const counts = new Map();
+  for (const row of rows) counts.set(row[column], (counts.get(row[column]) ?? 0) + 1);
+  const usual = new Map();
+  for (const [name] of [...counts].sort((a, b) => b[1] - a[1])) if (!usual.has(keyOf(name))) usual.set(keyOf(name), name);
+  return shown.rows.map((row) => usual.get(row[shown.columns[0]] ?? "") ?? row[shown.columns[0]]);
 }
 
 /** The query returns each repeated row once, with a count. People look for the copies, so this puts every copy under its first. */
@@ -103,9 +117,10 @@ function findRows(issue, { rows, columns, rowLines }, shown) {
     if (!wanted.has(key)) wanted.set(key, []);
     wanted.get(key).push(i);
   });
-  // A short row and a row with a blank last cell look the same, so its query returns both.
-  const candidates = issue.issue === "short_rows"
-    ? rows.flatMap((row, i) => (isMissing(row[issue.rule.columns[0]]) ? [i] : []))
+  // A short row and a row with a blank cell look the same, so the queries for both return both.
+  const blank = { short_rows: issue.rule?.columns?.[0], missing: issue.column }[issue.issue];
+  const candidates = blank
+    ? rows.flatMap((row, i) => (isMissing(row[blank]) ? [i] : []))
     : locateIssue(issue, rows, columns, rowLines).rows;
   const places = shown.map(() => null);
   let left = shown.length;

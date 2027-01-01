@@ -1,8 +1,6 @@
 /* The Summary page */
 .sum {
   width: 100%;
-  max-width: 1296px;
-  margin: 0 auto;
   padding: 40px var(--edge) 56px;
 }
 .sum-head {
@@ -51,11 +49,16 @@
   min-height: 54px;
   padding: 10px 8px;
 }
-.sum-list > li > button:hover {
-  background: var(--marker-light);
+@media (hover: hover) {
+  .sum-list > li > button:hover {
+    background: var(--marker-light);
+  }
 }
 .sum-list > li > button:focus-visible {
   outline-offset: -4px;
+}
+.sum-info {
+  --ink-colour: var(--ink-2);
 }
 .sum-name {
   font-size: 18px;
@@ -185,9 +188,11 @@
   font-weight: 700;
   line-height: 1.25;
 }
-.sum-questions button:hover {
-  background: var(--blue);
-  color: #fff;
+@media (hover: hover) {
+  .sum-questions button:hover {
+    background: var(--blue);
+    color: #fff;
+  }
 }
 .sum-small {
   color: var(--ink-2);
@@ -202,6 +207,12 @@
 @media (max-width: 900px) {
   .sum {
     padding: 26px var(--edge) 40px;
+  }
+  .sum-head {
+    padding-left: 0;
+  }
+  .sum-head .grade {
+    margin-left: 8px;
   }
   .sum-columns,
   .sum-report {

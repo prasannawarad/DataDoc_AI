@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import sample from "../../lib/homeSample.json";
 import { Ink, Marked, useSize } from "../common/Ink.jsx";
 import { ProblemSlip } from "./ProblemSlip.jsx";
@@ -38,7 +38,7 @@ function Note({ row, isOpen }) {
   );
 }
 
-/** A few rows of the sample file, corrected by the pen. A click on a marked row says why, and can show the cleaned result. */
+/** A few rows of the sample file, corrected by the pen. A click on a marked row says why, and can show the sheet without it. */
 export function SampleSheet() {
   const isPhone = useIsPhone();
   const [open, setOpen] = useState(null); // { line, place }
@@ -76,6 +76,19 @@ export function SampleSheet() {
     const isLow = rows.indexOf(row) >= rows.length / 2;
     setOpen({ line: row.line, place: isLow ? { bottom: sheet.bottom - box.top + 6 } : { top: box.bottom - sheet.top + 6 } });
   };
+
+  // Like a menu: Escape or a press anywhere else closes it. Marked rows do that themselves, in toggle().
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => e.key === "Escape" && close();
+    const onPress = (e) => !e.target.closest(".home-slip, .home-has") && setOpen(null);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPress);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPress);
+    };
+  });
   const close = () => {
     noteOf(open.line)?.focus({ preventScroll: true });
     setOpen(null);
@@ -91,14 +104,14 @@ export function SampleSheet() {
   };
 
   return (
-    <section className="home-sample" aria-label="The sample file, marked up" onKeyDown={(e) => e.key === "Escape" && open && close()}>
+    <section className="home-sample" aria-label="The sample file, marked up">
       <div className={`home-strip ${cleaned ? "home-strip--clean" : ""}`}>
         <strong className="home-tab">{sample.fileName}</strong>
         <span className="home-of">{rows.length} of its {sample.rowCount} rows</span>
         <p className="home-state" role="status">
           {cleaned
-            ? <>Cleaned result: {problems[cleaned].left} rows. <span>The file isn&apos;t changed.</span></>
-            : isPhone ? "Tap a red note" : "Click a red mark to see why"}
+            ? <>{problems[cleaned].kind === "duplicates" ? "Repeats removed" : "Without those rows"}: {problems[cleaned].left} rows left. <span>The file isn&apos;t changed.</span></>
+            : isPhone ? "Tap a red note to see why" : "Click a red mark to see why"}
         </p>
         {cleaned && <button type="button" className="link" ref={undoRef} onClick={undo}>Undo</button>}
       </div>
@@ -168,6 +181,7 @@ export function SampleSheet() {
             problem={problems[openRow.problem]}
             place={isPhone ? undefined : open.place}
             onClose={close}
+            onLeave={() => setOpen(null)}
             onClean={clean}
           />
         )}

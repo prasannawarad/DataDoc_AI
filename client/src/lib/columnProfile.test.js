@@ -21,12 +21,13 @@ describe("profileColumns", () => {
       category: "categorical", product: "categorical", quantity: "measure", "Unit Price": "currency", revenue: "currency",
     });
     const by = Object.fromEntries(columnProfile.map((p) => [p.column, p]));
-    expect(by.order_id.reason).toMatch(/apart from exact duplicate rows/);
+    expect(by.order_id.reason).toMatch(/except the repeated rows/);
     expect(by.channel).toMatchObject({ distinctCount: 2, missingCount: 12, missingPct: 5.9 });
     expect(by.channel.topValues[0].value).toBe("Online");
     expect(by.quantity).toMatchObject({ min: 1, max: 5, topValues: [] });
     expect(by.order_date.min).toBe("2024-01-01");
-    expect(columnProfile.every((p) => p.reason && !p.reason.includes("\n"))).toBe(true);
+    expect(by.customer_id.reason).toBe("A code that repeats. It may link to another file.");
+    expect(columnProfile.filter((p) => !p.reason).map((p) => p.column)).toEqual(["order_date"]); // Its range says it all.
   });
   it("reads the sample customers", () => {
     expect(roles(buildDataset(getSampleCustomersCsv(), "customers.csv").columnProfile)).toEqual({

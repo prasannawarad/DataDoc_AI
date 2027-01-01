@@ -9,6 +9,7 @@ import { SampleSheet } from "./SampleSheet.jsx";
 import { useOpenSample } from "./useHome.js";
 import "../../styles/home.css";
 
+const IS_TOUCH = window.matchMedia?.("(hover: none)").matches; // Nothing to drop with.
 const SENT = [
   { action: "Open a file, look at its problems, run SQL", sends: "Nothing. It all happens in this browser." },
   { action: "Ask a question in plain English", sends: `Google Gemini gets ${SENDS.query}.` },
@@ -76,12 +77,13 @@ export function HomePage() {
       <section className="home-section home-yours" aria-labelledby="home-yours">
         <div className="home-drop">
           <h2 id="home-yours">Now try yours</h2>
-          <button type="button" onClick={chooseFile}>Drop a CSV anywhere on this page, or click to choose one.</button>
+          <button type="button" onClick={chooseFile}>{IS_TOUCH ? "Choose a CSV from this device." : "Drop a CSV anywhere on this page, or click to choose one."}</button>
           <p>Your file is never changed.</p>
+          <p className="home-what">A CSV is a spreadsheet saved as plain text. In Excel or Google Sheets: File, then Save as or Download, then CSV.</p>
         </div>
         <div className="home-no-file">
           <p>No file handy?</p>
-          <button type="button" className="btn" onClick={() => openSample()}>Use the sample</button>
+          <button type="button" className="btn" onClick={() => openSample()}>Try the sample file</button>
         </div>
       </section>
     </div>

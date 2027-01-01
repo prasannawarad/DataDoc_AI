@@ -36,7 +36,7 @@ function Nothing({ sql }) {
       </p>
       {look && (
         <button type="button" className="btn btn--line btn--small" onClick={() => runSql(look.sql, { question: `What is in ${look.column}?`, explanation: "Every value, with its number of rows." })}>
-          See what is in {look.column}
+          See every {look.column} in the file
         </button>
       )}
     </div>

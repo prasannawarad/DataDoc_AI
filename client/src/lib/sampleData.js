@@ -122,7 +122,7 @@ export const TOUR_QUESTIONS = [
   },
   {
     id: "clean-regions",
-    question: "What is a typical order worth in each region?",
+    question: "What is the average order in each region?",
     explanation: "Joins up the region spellings, then leaves out blank regions and the two oversized orders.",
     sql: "SELECT UPPER(TRIM(region)) AS clean_region, COUNT(*) AS orders, ROUND(AVG(revenue), 2) AS avg_order FROM data WHERE region IS NOT NULL AND revenue < 1000 GROUP BY UPPER(TRIM(region)) HAVING COUNT(*) >= 10 ORDER BY avg_order DESC",
     chart_type: "bar",

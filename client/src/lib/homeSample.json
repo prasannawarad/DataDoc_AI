@@ -30,7 +30,7 @@
     "64",
     "64"
    ],
-   "problem": "inconsistent_categories:region:4",
+   "problem": "inconsistent_categories:region:2",
    "note": "same place as West?",
    "marks": {
     "region": "caps"
@@ -65,7 +65,7 @@
     "28",
     "56"
    ],
-   "problem": "duplicates:*:1",
+   "problem": "duplicates:*:3",
    "note": "same as row 11",
    "marks": {
     "*": "strike"
@@ -85,7 +85,7 @@
     "149",
     "447"
    ],
-   "problem": "missing:region:5",
+   "problem": "missing:region:6",
    "note": "no region",
    "marks": {
     "region": "box"
@@ -105,7 +105,7 @@
     "24.5",
     "73.5"
    ],
-   "problem": "type_mismatch:quantity:6",
+   "problem": "type_mismatch:quantity:5",
    "note": "a word, not a number",
    "marks": {
     "quantity": "wavy"
@@ -140,7 +140,7 @@
     "6400",
     "6400"
    ],
-   "problem": "outlier:Unit Price:2",
+   "problem": "outlier:Unit Price:0",
    "note": "other backpacks are 64",
    "marks": {
     "Unit Price": "circle",
@@ -176,7 +176,7 @@
     "14900",
     "14900"
    ],
-   "problem": "outlier:Unit Price:2",
+   "problem": "outlier:Unit Price:0",
    "note": "other headphones are 149",
    "marks": {
     "Unit Price": "circle",
@@ -200,25 +200,16 @@
   }
  ],
  "problems": {
-  "duplicates:*:1": {
-   "kind": "duplicates",
-   "title": "4 rows repeat another row",
-   "reason": "Every cell is the same, so totals and counts would include them again.",
-   "fixNote": "Each repeated row is kept once. Your file isn't changed.",
-   "sql": "SELECT DISTINCT * FROM data",
-   "found": 4,
-   "left": 200
-  },
-  "outlier:Unit Price:2": {
+  "outlier:Unit Price:0": {
    "kind": "outlier",
-   "title": "2 values in Unit Price are far from the rest",
-   "reason": "6400 and 14900 stand out: a typical value is 79. It could be a typo or a real one-off, so look before you leave it out.",
+   "title": "2 values in Unit Price look far too high",
+   "reason": "6400 and 14900 stand out: a typical value is 79. These could be typos or real one-offs. Check before you leave them out.",
    "fixNote": "The values far from the rest are left out. Check them first: an unusual value can be right. Your file isn't changed.",
    "sql": "SELECT * FROM data WHERE TYPEOF(\"Unit Price\") <> 'number' OR \"Unit Price\" BETWEEN -3197.8438 AND 3551.3144",
    "found": 2,
    "left": 202
   },
-  "inconsistent_categories:region:4": {
+  "inconsistent_categories:region:2": {
    "kind": "inconsistent_categories",
    "title": "Same region, different spelling",
    "reason": "“West” and “west” count as different groups. Capitals and spaces at either end are enough to split them.",
@@ -256,33 +247,33 @@
    ],
    "after": [
     {
-     "name": "west",
+     "name": "West",
      "count": 89
     },
     {
-     "name": "north",
+     "name": "North",
      "count": 47
     },
     {
-     "name": "south",
+     "name": "South",
      "count": 33
     },
     {
-     "name": "east",
+     "name": "East",
      "count": 30
     }
    ]
   },
-  "missing:region:5": {
-   "kind": "missing",
-   "title": "5 blank cells in region",
-   "reason": "2.5% of rows have nothing here. A count by region would show them as a group with no name.",
-   "fixNote": "The rows where region is blank are left out. Your file isn't changed.",
-   "sql": "SELECT * FROM data WHERE region IS NOT NULL",
-   "found": 5,
-   "left": 199
+  "duplicates:*:3": {
+   "kind": "duplicates",
+   "title": "4 rows repeat another row",
+   "reason": "Every cell is the same, so totals and counts would include them again.",
+   "fixNote": "Each repeated row is kept once. Your file isn't changed.",
+   "sql": "SELECT DISTINCT * FROM data",
+   "found": 4,
+   "left": 200
   },
-  "type_mismatch:quantity:6": {
+  "type_mismatch:quantity:5": {
    "kind": "type_mismatch",
    "title": "3 values in quantity aren't numbers",
    "reason": "The rest of the column is numbers. “two” and “N/A” can't be added up, so totals and averages skip them.",
@@ -290,6 +281,15 @@
    "sql": "SELECT * FROM data WHERE TYPEOF(quantity) <> 'text'",
    "found": 3,
    "left": 201
+  },
+  "missing:region:6": {
+   "kind": "missing",
+   "title": "5 blank cells in region",
+   "reason": "2.5% of rows have no value here. Count by region and they end up in a group with no name.",
+   "fixNote": "The rows where region is blank are left out. Your file isn't changed.",
+   "sql": "SELECT * FROM data WHERE region IS NOT NULL",
+   "found": 5,
+   "left": 199
   }
  },
  "regions": {

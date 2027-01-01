@@ -67,19 +67,18 @@ function findRole({ column, type, distinctCount, min, max }, values, isUnique, r
   if (!values.length) return role("empty", "Every value is missing.");
   if (type === "date") {
     const order = dateOrder?.isGuess
-      ? ` The file could be day first or month first; it is read as ${dateOrder.order} first.`
-      : dateOrder?.order === "day" ? " Written day first in the file." : "";
-    return role("date", `Holds dates from ${min} to ${max}.${order}`);
+      ? `The file could be day first or month first; it is read as ${dateOrder.order} first.`
+      : dateOrder?.order === "day" ? "Written day first in the file." : "";
+    return role("date", order);
   }
 
   const isWholeNumbers = type === "number" && values.every((v) => Number.isSafeInteger(toNumber(v)));
   const isRowNumber = isWholeNumbers && max - min === distinctCount - 1;
   const isCode = type === "string" && share((v) => !/\s/.test(v.trim()) && v.length <= 40) === 1;
   if (isUnique && ((hasIdName && type === "string") || (hasIdName && isWholeNumbers) || isRowNumber || isCode)) {
-    const copies = distinctCount < rowCount ? ", apart from exact duplicate rows" : "";
-    return role("primary_key", `Every row has its own value${copies}, so it can identify a row.`);
+    return role("primary_key", `A different value in every row${distinctCount < rowCount ? ", except the repeated rows" : ""}.`);
   }
-  if (hasIdName) return role("identifier", "Named like a code, but values repeat or are missing. It may link to another table.");
+  if (hasIdName) return role("identifier", distinctCount < values.length ? "A code that repeats. It may link to another file." : "A code, but some rows have none.");
   if (type === "string" && values.some(hasLeadingZero)) return role("identifier", "Codes with zeros in front, so they are kept as text.");
 
   if (type === "number") {
@@ -88,12 +87,12 @@ function findRole({ column, type, distinctCount, min, max }, values, isUnique, r
     if (currencies.length > 1) return role("currency", `Amounts in more than one currency (${currencies.join(", ")}). A total would mix them.`);
     if (currencies.length) return role("currency", `Amounts with a ${currencies[0]} sign.`);
     return isMoneyName(column)
-      ? role("currency", "Numbers in a column named like money.")
+      ? role("currency", "Looks like money, going by the column's name.")
       : role("measure", "Numbers you can add up or average.");
   }
   if (distinctCount <= MAX_CATEGORIES && distinctCount <= values.length / 2) {
-    return role("categorical", `Only ${distinctCount} different value${distinctCount === 1 ? "" : "s"}, so it works well for grouping.`);
+    return role("categorical", distinctCount === 1 ? "The same value in every row that has one." : `${distinctCount} different values. Good for comparing groups.`);
   }
   if (isCode && distinctCount >= values.length * 0.8) return role("identifier", "Short codes that rarely repeat.");
-  return role("free_text", "Mostly different text in each row, so grouping by it won't help.");
+  return role("free_text", "Mostly different text in each row.");
 }

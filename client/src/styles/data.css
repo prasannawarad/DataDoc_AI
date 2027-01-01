@@ -117,8 +117,10 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.data-issues button:hover {
-  text-decoration-thickness: 2px;
+@media (hover: hover) {
+  .data-issues button:hover {
+    text-decoration-thickness: 2px;
+  }
 }
 .data-none {
   color: var(--ink-2);

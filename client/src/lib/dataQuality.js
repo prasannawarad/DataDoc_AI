@@ -19,8 +19,14 @@ const MAX_QUOTE = 80; // A description goes into the report and, if asked for, t
 const cutQuote = (v) => (v.length > MAX_QUOTE ? `${v.slice(0, MAX_QUOTE)}…` : v);
 const percent = (count, total) => parseFloat(((count / total) * 100).toFixed(1));
 
-/** What each problem takes off the score of 100. */
-export const SEVERITY_POINTS = { high: 15, medium: 7, low: 3 };
+/** What each problem takes off the score of 100. "info" is good to know, and not a problem. */
+export const SEVERITY_POINTS = { high: 15, medium: 7, low: 3, info: 0 };
+
+/** Within one severity: first what bends the results most, or is easiest to see. Blanks are the most common, and the dullest. */
+const KIND_ORDER = [
+  'extra_cells', 'outlier', 'inconsistent_categories', 'duplicates', 'mixed_date_order', 'type_mismatch', 'leading_zero', 'short_rows', 'missing',
+  'high_cardinality',
+];
 
 // The rules shared by the checks below and locateIssue(), so what is counted and what is marked can't differ.
 const isNotNumber = (v) => !isMissing(v) && toNumber(v) === null;
@@ -53,7 +59,10 @@ export function locateIssue({ issue, column, rule }, data, columns, rowLines) {
     return { rows: rowsWhere((_, i) => lines.has(rowLines[i])), columns: rule.columns };
   };
   switch (issue) {
-    case 'missing': return cells(isMissing);
+    case 'missing': {
+      const endedEarly = new Set(rule?.endedEarly);
+      return { rows: rowsWhere((row, i) => isMissing(row[column]) && !endedEarly.has(rowLines[i])), columns: [column] };
+    }
     case 'type_mismatch': return cells(isNotNumber);
     case 'leading_zero': return cells(hasLeadingZero);
     case 'mixed_date_order': return cells(isSplitDate);
@@ -126,13 +135,18 @@ export function detectLeadingZeros(data, columnTypes) {
   }).filter(Boolean);
 }
 
-export function detectMissing(data, columns) {
+/**
+ * Blank cells per column. A row that ended early has its own issue, so the cells it never had don't count again:
+ * endsAt is a Map(row index -> how many cells it has). Their lines go into the rule, for locateIssue().
+ */
+export function detectMissing(data, columns, { endsAt = new Map(), rowLines = [] } = {}) {
   const total = data.length;
   if (!total) return [];
 
   return columns
-    .map(col => {
-      const missingCount = data.filter(row => isMissing(row[col])).length;
+    .map((col, j) => {
+      const endedEarly = [...endsAt].filter(([, cells]) => cells <= j).map(([i]) => rowLines[i]);
+      const missingCount = data.filter(row => isMissing(row[col])).length - endedEarly.length;
       if (missingCount === 0) return null;
 
       const pct = percent(missingCount, total);
@@ -145,7 +159,8 @@ export function detectMissing(data, columns) {
         severity: pct >= 20 ? 'high' : pct >= 5 ? 'medium' : 'low',
         label: `${pct}% missing in "${col}"`,
         fixQuery: `SELECT * FROM data WHERE ${name} IS NOT NULL`,
-        viewQuery: `SELECT * FROM data WHERE ${name} IS NULL`
+        viewQuery: `SELECT * FROM data WHERE ${name} IS NULL`,
+        ...(endedEarly.length && { rule: { endedEarly } })
       };
     })
     .filter(Boolean);
@@ -219,7 +234,7 @@ export function detectOutliers(data, numericColumns) {
         // Missing and text cells aren't outliers, so the fix leaves them in.
         fixQuery: `SELECT * FROM data WHERE TYPEOF(${name}) <> 'number' OR ${name} BETWEEN ${low} AND ${high}`,
         viewQuery: `SELECT * FROM data WHERE ${name} < ${low} OR ${name} > ${high} ORDER BY ${name} DESC`,
-        rule: { low, high }
+        rule: { low, high, side: outliers.every(v => v > high) ? 'high' : outliers.every(v => v < low) ? 'low' : 'both' }
       };
     })
     .filter(Boolean);
@@ -241,7 +256,7 @@ export function detectHighCardinality(data, stringColumns) {
         column: col,
         uniqueCount: unique,
         pct,
-        severity: pct > 95 ? 'medium' : 'low',
+        severity: 'info', // Normal for names and free text.
         label: `High cardinality in "${col}" — ${unique} unique values (${pct}%)`,
         viewQuery: `SELECT COUNT(*) AS total_rows, COUNT(DISTINCT ${name}) AS unique_values FROM data`,
         fixQuery: `SELECT ${name}, COUNT(*) AS row_count FROM data GROUP BY ${name} ORDER BY COUNT(*) DESC LIMIT 20`,
@@ -289,14 +304,14 @@ export function detectInconsistentCategories(data, stringColumns) {
  * @param {Array<Object>} data       - parsed CSV rows
  * @param {Array<string>} columns    - column names
  * @param {Object}        columnTypes - { col: 'number'|'string'|'date' }
- * @param {Object}        shape      - longLines, shortLines and extraColumns from parseCSV(), mixedDates from dataset.js
+ * @param {Object}        shape      - longLines, shortLines, shortWidths, rowLines and extraColumns from parseCSV(), mixedDates from dataset.js
  */
 export function runQualityChecks(data, columns, columnTypes, shape = {}) {
   if (!data?.length) {
     return {
       issues: [],
       score: 100,
-      summary: { total: 0, high: 0, medium: 0, low: 0, score: 100 },
+      summary: { total: 0, high: 0, medium: 0, low: 0, info: 0, score: 100 },
     };
   }
 
@@ -304,10 +319,13 @@ export function runQualityChecks(data, columns, columnTypes, shape = {}) {
   const numeric = columns.filter(c => columnTypes[c] === 'number' && !isIdName(c) && !isYearName(c));
   const strings = columns.filter(c => columnTypes[c] === 'string');
 
+  const indexOf = new Map(shape.rowLines?.map((line, i) => [line, i]));
+  const endsAt = new Map(shape.shortLines?.map((line, k) => [indexOf.get(line), shape.shortWidths[k]]));
+
   const all = [
     ...detectRowShape(shape, data, columns),
     // Extra columns are blank for every normal row, which is no second problem.
-    ...detectMissing(data, columns.filter(c => !shape.extraColumns?.includes(c))),
+    ...detectMissing(data, columns.filter(c => !shape.extraColumns?.includes(c)), { endsAt, rowLines: shape.rowLines }),
     ...detectMixedDates(shape.mixedDates ?? [], totalRows),
     detectDuplicates(data, columns),
     ...detectTypeIssues(data, columnTypes),
@@ -317,8 +335,8 @@ export function runQualityChecks(data, columns, columnTypes, shape = {}) {
     ...detectInconsistentCategories(data, strings)
   ].filter(Boolean);
 
-  const order = { high: 0, medium: 1, low: 2 };
-  all.sort((a, b) => order[a.severity] - order[b.severity]);
+  const order = { high: 0, medium: 1, low: 2, info: 3 };
+  all.sort((a, b) => order[a.severity] - order[b.severity] || KIND_ORDER.indexOf(a.type) - KIND_ORDER.indexOf(b.type));
 
   const deductions = all.reduce((s, i) => s + SEVERITY_POINTS[i.severity], 0);
   const score = Math.max(0, 100 - deductions);
@@ -343,7 +361,7 @@ export function runQualityChecks(data, columns, columnTypes, shape = {}) {
     const issue = String(i.type || "issue");
     const description = [i.label, i.note].filter(Boolean).join(" — ");
     const sql = String(i.fixQuery || i.viewQuery || "SELECT * FROM data LIMIT 10");
-    const severity = i.severity === "high" || i.severity === "medium" || i.severity === "low" ? i.severity : "low";
+    const severity = i.severity;
     const id = `${issue}:${column}:${idx}`;
     const affectedRows = getAffectedRows(i);
     const affectedPercentage = ((affectedRows / totalRows) * 100).toFixed(1);
@@ -352,10 +370,11 @@ export function runQualityChecks(data, columns, columnTypes, shape = {}) {
   });
 
   const summary = {
-    total: mappedIssues.length,
+    total: mappedIssues.filter(i => i.severity !== 'info').length, // Problems. The rest is good to know.
     high: mappedIssues.filter(i => i.severity === 'high').length,
     medium: mappedIssues.filter(i => i.severity === 'medium').length,
     low: mappedIssues.filter(i => i.severity === 'low').length,
+    info: mappedIssues.filter(i => i.severity === 'info').length,
     score
   };
 

@@ -1,6 +1,7 @@
 import { Link, NavLink } from "react-router-dom";
 import { ROUTES } from "../../constants.js";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
+import { count } from "../../lib/issueText.js";
 import { Logo } from "./Logo.jsx";
 
 const TABS = [
@@ -13,7 +14,7 @@ const TABS = [
 /** The yellow bar: logo, the four tabs once a file is open (a bar at the bottom on phones), and the open file. */
 export function TopBar() {
   const { csvData, fileName, qualityReport, fileInputRef } = useDataDoc();
-  const problems = qualityReport?.issues.length;
+  const problems = qualityReport?.summary.total;
 
   return (
     <header className={`bar ${csvData ? "bar--file" : ""}`}>
@@ -34,11 +35,12 @@ export function TopBar() {
       <div className="bar-file">
         {csvData && (
           <span className="bar-name" title={fileName}>
-            <span>{fileName}</span>, {csvData.length.toLocaleString("en-US")} {csvData.length === 1 ? "row" : "rows"}
+            <span>{fileName}</span>
+            <small>{count(csvData.length, "row")}</small>
           </span>
         )}
         <button type="button" className="link" onClick={() => fileInputRef.current?.click()}>
-          {csvData ? "Open another" : "Open a CSV"}
+          {csvData ? "Open another file" : "Open my CSV"}
         </button>
       </div>
     </header>

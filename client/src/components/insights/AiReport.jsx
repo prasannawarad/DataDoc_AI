@@ -49,7 +49,7 @@ export const AiReport = forwardRef(function AiReport({ insights: { summary, key_
                 </li>
               ))}
             </ul>
-            <p className="sum-small">A press sends that question to Gemini, which writes the SQL.</p>
+            <p className="sum-small">Pressing one sends it to Gemini, which writes the SQL.</p>
           </div>
         )}
       </div>

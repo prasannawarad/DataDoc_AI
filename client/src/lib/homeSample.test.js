@@ -43,7 +43,7 @@ function problemFor(issue) {
   const tally = (cleaned) => {
     const view = viewIssue(issue, table, { cleaned });
     const odd = new Set(view.marks.map((m) => m.row));
-    return view.rows.map((r, i) => ({ name: showValue(r[view.columns[0]] ?? ""), count: r[view.columns[1]], ...(odd.has(i) && { odd: true }) })).filter((r) => r.name);
+    return view.rows.map((r, i) => ({ name: showValue(view.names?.[i] ?? r[view.columns[0]] ?? ""), count: r[view.columns[1]], ...(odd.has(i) && { odd: true }) })).filter((r) => r.name);
   };
   return {
     kind: issue.issue,
@@ -79,7 +79,7 @@ it("homeSample.json is what the engine says about the sample file", async () => 
     fileName: SAMPLE_FILE_NAME,
     rowCount: rows.length,
     score,
-    problemCount: issues.length,
+    problemCount: qualityReport.summary.total,
     columns,
     rows: shown,
     problems: Object.fromEntries(issues.filter((i) => shown.some((r) => r.problem === i.id)).map((i) => [i.id, problemFor(i)])),

@@ -123,8 +123,10 @@
 .ask-strip li:first-child button {
   padding-left: var(--edge);
 }
-.ask-strip li button:hover {
-  background: var(--marker-light);
+@media (hover: hover) {
+  .ask-strip li button:hover {
+    background: var(--marker-light);
+  }
 }
 .ask-strip li button[aria-current] {
   background: var(--marker);
@@ -155,6 +157,12 @@
 }
 .ask-trouble .actions .btn {
   margin-top: 0;
+}
+.ask-trouble pre {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 4px;
+  background: #fff;
 }
 .ask-trouble p {
   max-width: 90ch;
@@ -208,8 +216,10 @@
   white-space: nowrap;
   font-weight: 600;
 }
-.ask-empty li button:hover {
-  background: var(--marker-light);
+@media (hover: hover) {
+  .ask-empty li button:hover {
+    background: var(--marker-light);
+  }
 }
 
 /* The answer, with the history beside it */
@@ -223,6 +233,16 @@
 .ask-answer {
   min-width: 0;
   scroll-margin-top: calc(var(--bar) + 12px);
+}
+.ask-old {
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 2px dashed var(--control-line);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.ask-old ~ .ask-question {
+  color: var(--ink-2);
 }
 .ask-question {
   font-size: clamp(28px, 3.1vw, 44px);
@@ -322,9 +342,11 @@
   font-size: 16px;
   overflow-wrap: anywhere;
 }
-.ask-chips button:hover {
-  background: var(--blue);
-  color: #fff;
+@media (hover: hover) {
+  .ask-chips button:hover {
+    background: var(--blue);
+    color: #fff;
+  }
 }
 .ask-answer > .sql {
   margin-top: 24px;
@@ -350,8 +372,10 @@
   font-weight: 600;
   line-height: 1.25;
 }
-.ask-history li button:hover {
-  background: var(--head);
+@media (hover: hover) {
+  .ask-history li button:hover {
+    background: var(--head);
+  }
 }
 .ask-history li button[aria-current] {
   background: var(--marker);
@@ -393,13 +417,16 @@
   .ask-keys {
     display: none;
   }
+  .ask-under {
+    min-height: 0;
+  }
+  .ask-box {
+    padding-bottom: 20px;
+  }
 }
 @media (max-width: 900px) {
   .ask-box {
     padding: 16px var(--edge) 14px;
-  }
-  .ask-under {
-    min-height: 0;
   }
   .ask-work {
     grid-template-columns: minmax(0, 1fr);

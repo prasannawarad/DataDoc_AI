@@ -19,7 +19,7 @@ function AskForSummary() {
   const { insights, insightsLoading, generateInsights, summaryRequest } = useDataDoc();
   return (
     <section className="sum-ai on-blue" aria-labelledby="ai-title">
-      <h2 id="ai-title">{insights ? "Want it again?" : "Want it in words?"}</h2>
+      <h2 id="ai-title">{insights ? "Write a new summary" : "Want it in words?"}</h2>
       {insightsLoading ? (
         <div className="sum-writing" role="status">
           <PenLoader />
@@ -77,8 +77,8 @@ export function InsightsPage() {
       <header className="sum-head">
         <Grade score={summary.score} size="l" draw />
         <div>
-          <h1>{issues.length ? `${count(issues.length, "problem")} in ${count(csvData.length, "row")}` : `Nothing to mark in ${count(csvData.length, "row")}`}</h1>
-          <p>{issues.length ? `How the grade adds up: ${gradeLine(summary)}` : gradeLine(summary)}</p>
+          <h1>{summary.total ? `${count(summary.total, "problem")} in ${count(csvData.length, "row")}` : `Nothing to mark in ${count(csvData.length, "row")}`}</h1>
+          <p>{summary.total ? `How it's counted: ${gradeLine(summary)}` : gradeLine(summary)}</p>
         </div>
       </header>
 

@@ -5,8 +5,8 @@
 import { SEVERITY_POINTS } from "./dataQuality.js";
 import { showValue, toNumber } from "./values.js";
 
-export const SEVERITIES = ["high", "medium", "low"];
-export const SEVERITY_LABELS = { high: "High", medium: "Medium", low: "Low" };
+export const SEVERITIES = ["high", "medium", "low", "info"]; // "info" is good to know: no problem, and no points.
+export const SEVERITY_LABELS = { high: "High", medium: "Medium", low: "Low", info: "Good to know" };
 
 const MAX_EXAMPLE = 40;
 const MAX_NAME = 48; // A column name in a sentence. The technical line has all of it.
@@ -32,14 +32,15 @@ const NOT_CHANGED = "Your file isn't changed.";
  *   fix, fixNote the name of the cleaned view and what it leaves out. Missing when there is no safe query
  */
 const KINDS = {
-  missing: ({ column, affectedRows: n, pct }, { isNumber }) => ({
+  missing: ({ column, affectedRows: n, pct, rule }, { isNumber }) => ({
     title: pct >= 100 ? `Every row is blank in ${column}` : `${count(n, "blank cell")} in ${column}`,
     reason: pct >= 100
       ? "There is nothing in this column, so you may not need it."
-      : `${share(pct)} of rows have nothing here. ${isNumber ? `Totals and averages of ${column} skip them.` : `A count by ${column} would show them as a group with no name.`}`,
+      : `${share(pct)} of rows have no value here. ${isNumber ? `Totals and averages of ${column} skip them.` : `Count by ${column} and they end up in a group with no name.`}`,
     mark: "box",
     says: "blank",
-    fix: "Cleaned result",
+    rowsNote: rule && "Rows that end early are blank here too. They are a problem of their own, so they have no mark here.",
+    fix: n === 1 ? "Without it" : "Without them",
     fixNote: `The rows where ${column} is blank are left out.`,
   }),
   duplicates: ({ affectedRows: n }) => ({
@@ -50,7 +51,7 @@ const KINDS = {
     sqlNote: "The query lists each repeated row once, with a count. The table above shows every copy.",
     mark: "strike",
     says: "repeats an earlier row",
-    fix: "Cleaned result",
+    fix: "Repeats removed",
     fixNote: "Each repeated row is kept once.",
   }),
   type_mismatch: ({ column, affectedRows: n }, { examples = [] }) => ({
@@ -59,7 +60,7 @@ const KINDS = {
     mark: "wavy",
     says: "not a number",
     view: "The values",
-    fix: "Cleaned result",
+    fix: n === 1 ? "Without it" : "Without them",
     fixNote: `The rows with text in ${column} are left out.`,
   }),
   leading_zero: ({ column, affectedRows: n }, { examples = [] }) => ({
@@ -75,12 +76,14 @@ const KINDS = {
     says: "the date order is unclear",
     view: "The values",
   }),
-  outlier: ({ column, affectedRows: n }, { examples = [], typical }) => ({
-    title: n === 1 ? `1 value in ${column} is far from the rest` : `${count(n, "value")} in ${column} are far from the rest`,
-    reason: `${examples.length && typical !== undefined ? `${examples.map(showValue).join(" and ")} ${examples.length === 1 ? "stands" : "stand"} out: a typical value is ${showValue(typical)}. ` : ""}It could be a typo or a real one-off, so look before you leave it out.`,
+  outlier: ({ column, affectedRows: n, rule }, { examples = [], typical }) => ({
+    title: rule?.side === "high" || rule?.side === "low"
+      ? `${count(n, "value")} in ${column} ${n === 1 ? "looks" : "look"} far too ${rule.side}`
+      : `${count(n, "value")} in ${column} ${n === 1 ? "is" : "are"} far from the rest`,
+    reason: `${examples.length && typical !== undefined ? `${examples.map(showValue).join(" and ")} ${examples.length === 1 ? "stands" : "stand"} out: a typical value is ${showValue(typical)}. ` : ""}${n === 1 ? "This could be a typo or a real one-off. Check before you leave it out." : "These could be typos or real one-offs. Check before you leave them out."}`,
     mark: "circle",
     says: "far from the rest",
-    fix: "Cleaned result",
+    fix: n === 1 ? "Without it" : "Without them",
     fixNote: "The values far from the rest are left out. Check them first: an unusual value can be right.",
   }),
   inconsistent_categories: ({ column, rule }) => ({
@@ -89,17 +92,17 @@ const KINDS = {
     mark: "caps",
     says: "spelled differently from most",
     view: "The values",
-    fix: "Cleaned count",
+    fix: "Spellings joined",
     fixNote: "The same count once capitals and spaces are ignored.",
   }),
   high_cardinality: ({ column }, { distinct }) => ({
     title: `Nearly every value in ${column} is different`,
-    reason: `${distinct ? `It holds ${count(distinct, "different value")}, so grouping` : "Grouping"} by it gives almost one group per row. That can be fine: there may be nothing to fix.`,
+    reason: `${distinct ? `It holds ${count(distinct, "different value")}, so grouping` : "Grouping"} by it gives almost one group per row. That is normal for names and notes, and takes nothing off the grade.`,
     mark: "under",
     says: "nearly always different",
     view: "The count",
     fix: "Most repeated",
-    fixNote: "The values that repeat most. There may be nothing to fix.",
+    fixNote: "The values that repeat most.",
   }),
   extra_cells: ({ affectedRows: n }) => ({
     title: `${count(n, "row")} ${n === 1 ? "has" : "have"} more cells than the header`,
@@ -118,7 +121,8 @@ const KINDS = {
 const FIXABLE_ROWS = new Set(["missing", "duplicates", "type_mismatch", "outlier"]);
 
 /** The rows the cleaned result keeps, or null where it is a count of values. */
-export const rowsLeft = ({ issue, affectedRows }, rowCount) => (FIXABLE_ROWS.has(issue) ? rowCount - affectedRows : null);
+export const rowsLeft = ({ issue, affectedRows, rule }, rowCount) =>
+  FIXABLE_ROWS.has(issue) ? rowCount - affectedRows - (rule?.endedEarly?.length ?? 0) : null;
 
 /**
  * @param issue  from runQualityChecks()
@@ -136,19 +140,19 @@ export function plainIssue(issue, facts = {}) {
   };
 }
 
-/** "Medium, 12 of 204 rows", or "Medium, whole column" where no single row is at fault. */
+/** "Medium, 12 of 204 rows", or "Medium, affects the whole column" where no single row is at fault. */
 export function issueSize({ issue, severity, affectedRows }, rowCount) {
-  const isWholeColumn = issue === "inconsistent_categories" || issue === "high_cardinality";
-  return `${SEVERITY_LABELS[severity]}, ${isWholeColumn ? "whole column" : `${affectedRows.toLocaleString("en-US")} of ${count(rowCount, "row")}`}`;
+  if (severity === "info") return `${SEVERITY_LABELS.info}, no points off`;
+  return `${SEVERITY_LABELS[severity]}, ${issue === "inconsistent_categories" ? "affects the whole column" : `${affectedRows.toLocaleString("en-US")} of ${count(rowCount, "row")}`}`;
 }
 
-/** How the grade is counted, for this file: "100, minus 7 for each medium problem (5) and 3 for each low one (2)". */
+/** How the grade is counted, for this file: "100, less 5 medium problems × 7 and 2 low × 3 = 59." */
 export function gradeLine(summary) {
-  const parts = SEVERITIES.filter((s) => summary[s]).map((s, i) => `${SEVERITY_POINTS[s]} for each ${s} ${i ? "one" : "problem"} (${summary[s]})`);
+  const parts = SEVERITIES.filter((s) => summary[s] && SEVERITY_POINTS[s]).map((s, i) =>
+    `${summary[s]} ${s}${i ? "" : ` problem${summary[s] === 1 ? "" : "s"}`} × ${SEVERITY_POINTS[s]}`);
   if (!parts.length) return "The grade starts at 100, and nothing was taken off.";
-  const lost = SEVERITIES.reduce((sum, s) => sum + summary[s] * SEVERITY_POINTS[s], 0);
   const joined = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
-  return `100, minus ${joined}${lost > 100 ? ". It stops at 0" : ""}.`;
+  return `100, less ${joined} = ${summary.score}${summary.score === 0 ? ", the lowest there is" : ""}.`;
 }
 
 /** The cell in the middle once a column's numbers are sorted: a typical value that outliers can't shift. */

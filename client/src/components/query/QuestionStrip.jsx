@@ -49,8 +49,8 @@ export function QuestionStrip() {
     <section className="ask-strip" aria-label="Questions to try">
       <div className="ask-strip-head">
         <p>
-          <strong>{isSample ? "Five questions to try" : "To start with"}</strong>{" "}
-          {isSample ? `${doneCount} of ${questions.length} done, no AI` : "No AI needed"}
+          <strong>{isSample ? "Five questions to try, no AI needed" : "Questions to try, no AI needed"}</strong>{" "}
+          {isSample && `${doneCount} of ${questions.length} done`}
         </p>
         {isSample && (
           <button type="button" className="link" onClick={() => setTourOpen(false)}>

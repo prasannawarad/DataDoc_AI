@@ -4,14 +4,14 @@ import { count } from "../../lib/issueText.js";
 import { useOpenSample } from "./useHome.js";
 
 const CLEAN = {
-  duplicates: "Show it without the repeats",
-  missing: "Show it without those rows",
-  type_mismatch: "Show it without those rows",
-  outlier: "Show it without those rows",
+  duplicates: "Show the sheet without the repeats",
+  missing: "Show the sheet without them",
+  type_mismatch: "Show the sheet without them",
+  outlier: "Show the sheet without them",
 };
 
 /** Why a row is marked, what cleaning it does, and the SQL. Beside the row, or at the foot of a phone's screen. */
-export function ProblemSlip({ id, problem, place, onClose, onClean }) {
+export function ProblemSlip({ id, problem, place, onClose, onLeave, onClean }) {
   const { kind, title, reason, found, left, sql, before, after } = problem;
   const openSample = useOpenSample();
   const [joined, setJoined] = useState(false);
@@ -34,7 +34,9 @@ export function ProblemSlip({ id, problem, place, onClose, onClean }) {
   const most = before && Math.max(...[...before, ...after].map((r) => r.count));
 
   return (
-    <div ref={ref} className="home-slip on-blue" style={place} role="dialog" aria-label={title} tabIndex={-1}>
+    <div ref={ref} className="home-slip on-blue" style={place} role="dialog" aria-label={title} tabIndex={-1}
+      onKeyDown={(e) => e.key === "Tab" && setTimeout(() => ref.current && !ref.current.contains(document.activeElement) && onLeave(), 0)}
+    >
       <button type="button" className="home-x" aria-label="Close" onClick={onClose}>
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
       </button>
@@ -57,16 +59,16 @@ export function ProblemSlip({ id, problem, place, onClose, onClean }) {
         </>
       ) : (
         <>
-          <p className="home-counts"><b>{sample.rowCount}</b> rows now <b>{left}</b> cleaned</p>
+          <p className="home-counts"><b>{sample.rowCount}</b> rows now <b>{left}</b> without them</p>
           <button type="button" className="btn btn--marker" onClick={onClean}>{CLEAN[kind]}</button>
         </>
       )}
       <details>
-        <summary>The SQL for the cleaned result</summary>
+        <summary>The SQL that does this</summary>
         <pre tabIndex={0}><code>{sql}</code></pre>
       </details>
       <button type="button" className="link" onClick={() => openSample({ problem: id })}>
-        {before ? "Open this in the app" : `See the ${count(found, "row")} in the app`}
+        {before ? "Open this in the app" : kind === "duplicates" ? `See all ${found} repeats in the app` : `See the ${count(found, "row")} in the app`}
       </button>
     </div>
   );

@@ -7,7 +7,7 @@ import { WhatIsSent } from "../common/WhatIsSent.jsx";
 const isTyping = (el) => el?.closest?.("input, textarea, select, [contenteditable]");
 
 /** Says where "Run" sends the text, while it is being typed. */
-function WhereItGoes({ mode, secondTable }) {
+function WhereItGoes({ mode, secondTable, isSample }) {
   const sends = `${SENDS.query}${secondTable ? `, for both tables. The second one is called ${secondTable.name}` : ""}`;
   const names = (
     <>
@@ -24,11 +24,14 @@ function WhereItGoes({ mode, secondTable }) {
   if (mode === "question") {
     return <><strong>This is a question.</strong> It sends Google Gemini {sends}. Gemini writes the SQL, which runs in your browser.</>;
   }
+  if (isSample && secondTable?.name === "customers") {
+    return <>This sample has two tables: <code>data</code> (the orders) and <code>customers</code>. SQL runs in your browser. A question in plain English goes to Google Gemini, with column names and a few example values.</>;
+  }
   return <>SQL runs in your browser, and your {secondTable ? "tables are" : "table is"} called {names}. A question in plain English goes to Google Gemini, with column names and a few example values.</>;
 }
 
 export function QueryInput() {
-  const { nlQuery, setNlQuery, queryLoading, submitQuery, questionPayload, queryInputRef, secondTable } = useDataDoc();
+  const { nlQuery, setNlQuery, queryLoading, submitQuery, questionPayload, queryInputRef, secondTable, isSample } = useDataDoc();
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -76,7 +79,7 @@ export function QueryInput() {
         </button>
       </form>
       <p id="where-it-goes" className="ask-where" role="status">
-        <WhereItGoes mode={mode} secondTable={secondTable} />
+        <WhereItGoes mode={mode} secondTable={secondTable} isSample={isSample} />
       </p>
       <div className="ask-under">
         {goesToAi && <WhatIsSent getPayload={() => questionPayload(nlQuery.trim())} />}

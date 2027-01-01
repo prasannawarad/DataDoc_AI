@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ROUTES } from "../../constants.js";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { quoteIdent } from "../../lib/sqlParser.js";
@@ -67,7 +67,12 @@ function NothingYet() {
 }
 
 export function QueryPage() {
-  const { activeQuery, queryLoading, failedSql, setError } = useDataDoc();
+  const { activeQuery, queryLoading, failedSql, setError, aiError, aiErrorPage } = useDataDoc();
+  const trouble = queryLoading ? "waiting" : failedSql ? failedSql.sql : aiErrorPage === "ask" ? aiError : "";
+  const [oldId, setOldId] = useState(null); // The answer that was there first, so it isn't read as the reply.
+  const activeId = useRef(null);
+  activeId.current = activeQuery?.id;
+  useLayoutEffect(() => setOldId(trouble ? activeId.current : null), [trouble]);
   const hasFailedSql = useRef(false);
   const resultRef = useRef(null);
 
@@ -99,9 +104,10 @@ export function QueryPage() {
       {activeQuery ? (
         <div className="ask-work">
           <article className="ask-answer" ref={resultRef} key={activeQuery.id} aria-labelledby="answer-title">
+            {activeQuery.id === oldId && <p className="ask-old">Your last answer</p>}
             <Answer entry={activeQuery} />
             <NextStep to={ROUTES.INSIGHTS} label="See the summary">
-              Asked enough? The summary puts the grade, the problems and your questions in one report.
+              Done asking? The summary puts the grade, the problems and your questions in one report.
             </NextStep>
           </article>
           <QueryHistory />

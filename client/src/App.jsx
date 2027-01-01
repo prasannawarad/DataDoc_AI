@@ -29,7 +29,7 @@ function NotFound() {
     <PageMessage
       text="404"
       title="There is no page here"
-      actions={<Link className="btn" to={ROUTES.UPLOAD}>Go to the first page</Link>}
+      actions={<Link className="btn" to={ROUTES.UPLOAD}>Go to the home page</Link>}
     >
       <p>The address may have a typo in it.</p>
     </PageMessage>
