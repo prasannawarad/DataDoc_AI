@@ -17,8 +17,13 @@ import "../../styles/summary.css";
 /** The button for the written summary, with what it sends beside it. */
 function AskForSummary() {
   const { insights, insightsLoading, generateInsights, summaryRequest } = useDataDoc();
+  const sectionRef = useRef(null);
+  const write = () => {
+    generateInsights();
+    sectionRef.current.focus({ preventScroll: true }); // The button goes away.
+  };
   return (
-    <section className="sum-ai on-blue" aria-labelledby="ai-title">
+    <section className="sum-ai on-blue" aria-labelledby="ai-title" ref={sectionRef} tabIndex={-1}>
       <h2 id="ai-title">{insights ? "Write a new summary" : "Want it in words?"}</h2>
       {insightsLoading ? (
         <div className="sum-writing" role="status">
@@ -28,7 +33,7 @@ function AskForSummary() {
       ) : (
         <>
           {!insights && <p>Gemini can describe the file, say what to fix first and suggest questions to ask.</p>}
-          <button type="button" className="btn btn--marker" onClick={generateInsights}>
+          <button type="button" className="btn btn--marker" onClick={write}>
             {insights ? "Write it again" : "Write AI summary"}
           </button>
         </>
@@ -62,7 +67,7 @@ export function InsightsPage() {
 
   const openIssue = (id) => {
     setOpenIssueId(id);
-    navigate(ROUTES.EXPLORE);
+    navigate(ROUTES.EXPLORE, { state: { openIssue: id } });
   };
   const contents = [
     "the columns",

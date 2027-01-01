@@ -160,7 +160,7 @@ it("the line under the box says where the text will go", async () => {
   type("SELECT * FROM dta");
   expect(line()).toMatch(/Almost SQL.*goes to Google Gemini as a question/);
   type("Which region sells most?");
-  expect(line()).toMatch(/sends Google Gemini your question, the number of rows, and for the first 60 columns.*up to 3 examples, for both tables. The second one is called customers/);
+  expect(line()).toMatch(/sends Google Gemini your question, the number of rows and columns, and for the first 60 columns.*up to 3 examples, for both tables. The second one is called customers/);
   const details = screen.getByText("See exactly what is sent").closest("details");
   details.open = true;
   fireEvent(details, new Event("toggle"));
@@ -233,6 +233,7 @@ it("a suggested question takes the place of the one the AI was working on", asyn
   expect(await screen.findByRole("heading", { name: "How many orders?" })).toBeTruthy();
   expect(asked.map((a) => a.question)).toEqual(["Something slow", "How many orders?"]);
   expect(asked[0].signal.aborted).toBe(true);
+  expect(box().value).toBe("Something slow"); // Not answered, so it isn't lost.
 });
 
 it("shows Gemini's SQL when it doesn't run, to correct it", async () => {
@@ -290,6 +291,58 @@ it("an earlier answer isn't read as the reply to a later question", async () => 
   expect(screen.getByText("Your last answer")).toBeTruthy();
   ask("SELECT COUNT(*) AS m FROM data");
   expect(screen.queryByText("Your last answer")).toBeNull();
+});
+
+it("an answer that arrives after other SQL failed is not the last one", async () => {
+  let reply;
+  fetch.mockImplementation(() => new Promise((resolve) => (reply = resolve)));
+  askSample();
+  ask("How many orders?");
+  ask("SELECT nope FROM data");
+  reply(answer({ sql: "SELECT COUNT(*) AS n FROM data" }));
+  expect(await screen.findByRole("heading", { name: "How many orders?" })).toBeTruthy();
+  expect(screen.queryByText("Your last answer")).toBeNull();
+});
+
+it("a good-to-know note pressed on another page is the one in focus", async () => {
+  const names = Array.from({ length: 30 }, (_, i) => `Ann Lee ${i},${i % 3}`);
+  upload(csv("people.csv", ["name,team", ...names].join("\n")));
+  await problem("Nothing to mark");
+  const note = "Nearly every value in name is different";
+  expect(document.activeElement.textContent).not.toBe(note);
+  goTo("Data");
+  click(note);
+  expect(await screen.findByRole("heading", { level: 3, name: note })).toBe(document.activeElement);
+});
+
+it("blanks in rows that end early are told apart, with the same counts everywhere", async () => {
+  upload(csv("short.csv", "a,b,c\n1,2,x\n2\n3,4,\n4,5,y\n"));
+  await problem("1 blank cell in c");
+  expect(screen.getByText(/^1 blank cell, plus 1 in a row that ends early\./)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "The rows (2)" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Without them (2)" })).toBeTruthy();
+  goTo("Data");
+  const facts = (name) => screen.getByRole("heading", { level: 3, name }).closest("li").querySelector(".data-facts").textContent;
+  expect(facts("a")).toMatch(/no blanks$/);
+  expect(facts("b")).toMatch(/1 blank \(25%\), in a row that ends early$/);
+  expect(facts("c")).toMatch(/2 blank \(50%\), 1 of them in a row that ends early$/);
+});
+
+it("the keyboard keeps its place when the pressed button goes away", async () => {
+  fetch.mockImplementation(() => new Promise(() => {}));
+  const header = Array.from({ length: 25 }, (_, i) => `c${i + 1}`);
+  upload(csv("wide.csv", [header.join(","), header.map((_, i) => i).join(","), header.map((_, i) => i + 1).join(",")].join("\n")));
+  await screen.findByRole("heading", { level: 1 });
+  goTo("Data");
+  click("Show all 25 columns");
+  expect(document.activeElement).toBe(screen.getByRole("heading", { level: 3, name: "c21" }).closest("li"));
+  goTo("Ask");
+  ask("Anything odd?");
+  click("Stop waiting");
+  expect(document.activeElement).toBe(box());
+  goTo("Summary");
+  click("Write AI summary");
+  expect(document.activeElement).toBe(screen.getByRole("region", { name: "Want it in words?" }));
 });
 
 it("a column of different names is good to know, and no problem", async () => {

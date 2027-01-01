@@ -29,3 +29,9 @@ it("averages the numbers, and letters columns like a spreadsheet", () => {
   expect(average(["1", "3", "", "x"])).toBe(2);
   expect([0, 25, 26, 51, 52, 701, 702].map(columnLetter)).toEqual(["A", "Z", "AA", "AZ", "BA", "ZZ", "AAA"]);
 });
+
+it("draws a range that is larger than the largest number", () => {
+  const bins = histogram(["1.5e308", "-1.5e308", "0"], "number");
+  expect(bins.map((b) => b.count).filter(Boolean)).toEqual([1, 1, 1]);
+  expect([bins[0].count, bins.at(-1).count]).toEqual([1, 1]);
+});

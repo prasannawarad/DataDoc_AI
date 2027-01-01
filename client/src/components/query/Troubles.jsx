@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { NOT_SET_UP } from "../../hooks/useGemini.js";
 import { sqlHelp } from "../../lib/askBox.js";
@@ -38,9 +39,15 @@ export function SqlTrouble() {
 /** The AI didn't answer. Says what still works. */
 export function AiTrouble() {
   const { aiError, aiErrorPage, queryLoading, isSample, nlQuery, setNlQuery, submitQuery, queryInputRef } = useDataDoc();
-  if (!aiError || aiErrorPage !== "ask" || queryLoading) return null;
+  const isShown = Boolean(aiError && aiErrorPage === "ask" && !queryLoading);
+  const ref = useRef(null);
+  // On a small phone its buttons can be under the tabs.
+  useEffect(() => {
+    if (isShown) ref.current.scrollIntoView?.({ block: "nearest" });
+  }, [isShown]);
+  if (!isShown) return null;
   return (
-    <div className="ask-trouble">
+    <div className="ask-trouble ask-trouble--ai" ref={ref}>
       <AiNotice message={aiError}>
         <p>SQL still works, and so do the {isSample ? "five questions" : "questions"} above. Your question is still in the box.</p>
         <div className="actions">

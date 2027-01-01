@@ -13,8 +13,8 @@ const CELL_CHARS = 80;
 const MAX_ISSUES = 20;
 
 export const SENDS = {
-  query: `your question, the number of rows, and for the first ${MAX_COLUMNS} columns the name, type, number of different values and up to ${SAMPLES} examples`,
-  insights: `the number of rows; for the first ${MAX_COLUMNS} columns the name, type, number of different values and up to ${SAMPLES} examples; the first ${ROWS} rows (cells cut to ${CELL_CHARS} characters); and the grade and the problems found, which can quote a few cells`,
+  query: `your question, the number of rows and columns, and for the first ${MAX_COLUMNS} columns the name, type, number of different values and up to ${SAMPLES} examples`,
+  insights: `the number of rows and columns; for the first ${MAX_COLUMNS} columns the name, type, number of different values and up to ${SAMPLES} examples; the first ${ROWS} rows (cells cut to ${CELL_CHARS} characters); and the grade and the problems found, which can quote a few cells`,
 };
 
 function describeTable({ name, rows, columns, columnTypes }) {

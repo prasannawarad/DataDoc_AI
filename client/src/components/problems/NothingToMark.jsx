@@ -1,4 +1,5 @@
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ROUTES } from "../../constants.js";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { count, plainIssue } from "../../lib/issueText.js";
@@ -24,6 +25,12 @@ const FIRST_ROWS = 5;
 function GoodToKnow({ notes }) {
   const { runSql } = useDataDoc();
   const navigate = useNavigate();
+  const openIssue = useLocation().state?.openIssue; // Pressed on another page.
+  const openRef = useRef(null);
+  useEffect(() => {
+    openRef.current?.scrollIntoView?.({ block: "start" });
+    openRef.current?.focus({ preventScroll: true });
+  }, [openIssue]);
   return (
     <>
       <h2>Good to know</h2>
@@ -32,7 +39,7 @@ function GoodToKnow({ notes }) {
           const { title, reason, fixNote } = plainIssue(issue);
           return (
             <li key={issue.id}>
-              <h3>{title}</h3>
+              <h3 ref={issue.id === openIssue ? openRef : undefined} tabIndex={-1}>{title}</h3>
               <p>{reason}</p>
               <button type="button" className="link" onClick={() => runSql(issue.sql, { question: `Which values of ${issue.column} repeat most?`, explanation: fixNote }) && navigate(ROUTES.QUERY)}>
                 See the values that repeat most

@@ -22,10 +22,11 @@ export function histogram(cells, type, limits) {
   // Whole numbers such as 1 to 5 get a step each, or the steps between them would look like gaps in the data.
   const isWhole = type === "number" && max - min < BINS && values.every(Number.isInteger);
   const steps = isWhole ? max - min + 1 : BINS;
-  const width = isWhole ? 1 : (max - min) / BINS;
+  const scale = Number.isFinite(max - min) ? 1 : 0.25; // The range itself can be too large for a number.
+  const width = isWhole ? 1 : (max * scale - min * scale) / BINS;
   const bins = Array.from({ length: steps }, () => ({ count: 0, odd: 0 }));
   for (const v of values) {
-    const bin = bins[Math.min(steps - 1, Math.floor((v - min) / width))];
+    const bin = bins[Math.min(steps - 1, Math.floor((v * scale - min * scale) / width))];
     bin.count++;
     if (limits && (v < limits.low || v > limits.high)) bin.odd++;
   }

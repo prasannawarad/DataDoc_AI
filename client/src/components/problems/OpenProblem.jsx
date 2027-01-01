@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ROUTES } from "../../constants.js";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
-import { count, plainIssue, rowsLeft } from "../../lib/issueText.js";
+import { count, endedEarly, plainIssue, rowsLeft } from "../../lib/issueText.js";
 import { issueFacts, linesName, viewIssue } from "../../lib/issueView.js";
 import { MarkedTable } from "../common/MarkedTable.jsx";
 import { SqlBlock } from "../common/SqlBlock.jsx";
@@ -77,7 +77,7 @@ export function OpenProblem({ issue, table, columnProfile, position, total, onNe
             value={cleaned ? "cleaned" : "asIs"}
             onChange={(v) => setCleaned(v === "cleaned")}
             options={[
-              { value: "asIs", label: left === null || !showsRows ? words.view : `${words.view} (${issue.affectedRows.toLocaleString("en-US")})` },
+              { value: "asIs", label: left === null || !showsRows ? words.view : `${words.view} (${(issue.affectedRows + endedEarly(issue)).toLocaleString("en-US")})` },
               { value: "cleaned", label: left === null ? words.fix : `${words.fix} (${left.toLocaleString("en-US")})`, tone: "blue" },
             ]}
           />

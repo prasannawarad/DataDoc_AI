@@ -10,7 +10,7 @@ const STROKE_SECONDS = 0.4;
 export function Ink({ type, width, height, seed = 1, draw = false, delay = 0, inline = false }) {
   const paths = inkPaths(type, width, height, seed);
   return (
-    <svg className={`ink ${draw ? "ink--draw" : ""} ${inline ? "ink--inline" : ""}`} width={width} height={height} aria-hidden="true" focusable="false">
+    <svg className={`ink ${draw ? "ink--draw" : ""} ${inline ? "ink--inline" : ""}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
       {paths.map((d, i) => (
         <path
           key={i}

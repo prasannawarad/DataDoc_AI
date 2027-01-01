@@ -475,3 +475,7 @@
     flex-wrap: wrap;
   }
 }
+/* Scrolled into view, its buttons end above the tabs of a phone. */
+.ask-trouble--ai {
+  scroll-margin-bottom: calc(var(--bottom, 0px) + 12px);
+}

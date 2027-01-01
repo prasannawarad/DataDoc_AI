@@ -56,8 +56,7 @@ export function Averages({ onRunQuery, onOpenIssue }) {
             <button type="button" className="link" onClick={() => onOpenIssue(outliers.id)}>
               {plainIssue(outliers).title}
             </button>
-            {" "}
-            That can pull an average far up or down, so have a look first.
+            . That can pull an average far up or down, so have a look first.
           </p>
         )}
         <p className="data-under">

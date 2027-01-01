@@ -302,7 +302,7 @@
   }
   .pb-score {
     gap: 17px;
-    padding: 0 var(--edge) 2px 15px;
+    padding: 0 var(--edge) 2px 23px;
   }
   .pb-score .grade {
     padding: 8px 6px;

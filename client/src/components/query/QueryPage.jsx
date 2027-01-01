@@ -15,7 +15,7 @@ const SLOW_AFTER = 8000;
 const MAX_COLUMNS = 24;
 
 function Waiting() {
-  const { askedQuestion, stopWaiting } = useDataDoc();
+  const { askedQuestion, stopWaiting, queryInputRef } = useDataDoc();
   const [isSlow, setIsSlow] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setIsSlow(true), SLOW_AFTER);
@@ -30,7 +30,14 @@ function Waiting() {
         </p>
         {isSlow && <p>Still going. When Gemini is busy, this can take up to a minute.</p>}
       </div>
-      <button type="button" className="link" onClick={stopWaiting}>
+      <button
+        type="button"
+        className="link"
+        onClick={() => {
+          stopWaiting();
+          queryInputRef.current?.focus(); // The question is still there.
+        }}
+      >
         Stop waiting
       </button>
     </div>
@@ -70,9 +77,11 @@ export function QueryPage() {
   const { activeQuery, queryLoading, failedSql, setError, aiError, aiErrorPage } = useDataDoc();
   const trouble = queryLoading ? "waiting" : failedSql ? failedSql.sql : aiErrorPage === "ask" ? aiError : "";
   const [oldId, setOldId] = useState(null); // The answer that was there first, so it isn't read as the reply.
-  const activeId = useRef(null);
-  activeId.current = activeQuery?.id;
-  useLayoutEffect(() => setOldId(trouble ? activeId.current : null), [trouble]);
+  const shownId = useRef(activeQuery?.id); // From the last render: an answer that arrives together with the trouble is new.
+  useLayoutEffect(() => setOldId(trouble ? shownId.current : null), [trouble]);
+  useLayoutEffect(() => {
+    shownId.current = activeQuery?.id;
+  }, [activeQuery?.id]);
   const hasFailedSql = useRef(false);
   const resultRef = useRef(null);
 

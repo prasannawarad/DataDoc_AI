@@ -26,7 +26,7 @@ export function DataPage() {
 
   const openIssue = (id) => {
     setOpenIssueId(id);
-    navigate(ROUTES.EXPLORE);
+    navigate(ROUTES.EXPLORE, { state: { openIssue: id } });
   };
   /** Runs the query and opens its result. If it fails, the error strip shows on this page. */
   const runAndShow = (sql, details) => {

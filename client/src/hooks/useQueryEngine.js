@@ -20,6 +20,7 @@ export function useQueryEngine({
   const [queryLoading, setQueryLoading] = useState(false);
   const [askedQuestion, setAskedQuestion] = useState(""); // What the AI is working on. The box may hold something newer.
   const [failedSql, setFailedSql] = useState(null); // { sql, message } of the last SQL that didn't run.
+  const draft = useRef(""); // What a suggested question pushed out of the box. It comes back after the answer.
   const request = useRef(null); // { question, controller } of the AI request in flight. An aborted one never answers.
 
   /** Throws if the SQL is wrong; otherwise adds the result to the history and returns the entry. */
@@ -78,11 +79,19 @@ export function useQueryEngine({
     }
 
     if (request.current?.question === question) return;
+    const inBox = nlQuery.trim();
+    if (inBox === question) {
+      if (question !== askedQuestion) draft.current = "";
+    } else if (inBox !== askedQuestion || !draft.current) draft.current = nlQuery; // A second suggestion keeps the first draft.
     dropRequest();
     const controller = new AbortController();
     const { signal } = controller;
     request.current = { question, controller };
-    const clearBox = () => setNlQuery((now) => (now.trim() === question ? "" : now)); // Keep what was typed meanwhile.
+    const clearBox = () => {
+      const before = draft.current;
+      draft.current = "";
+      setNlQuery((now) => (now.trim() === question ? before : now)); // Keep what was typed meanwhile.
+    };
     setAskedQuestion(question);
     setQueryLoading(true);
     setError("");
@@ -116,10 +125,11 @@ export function useQueryEngine({
         setQueryLoading(false);
       }
     }
-  }, [nlQuery, csvData, secondTable, questionPayload, callGeminiJson, setError, setAiError, execute, runSql, dropRequest]);
+  }, [nlQuery, askedQuestion, csvData, secondTable, questionPayload, callGeminiJson, setError, setAiError, execute, runSql, dropRequest]);
 
   const resetQuerySession = useCallback(() => {
     dropRequest();
+    draft.current = "";
     setFailedSql(null);
     setQueryHistory([]);
     setActiveQueryIdx(null);

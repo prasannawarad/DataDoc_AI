@@ -46,7 +46,11 @@ export function buildDataset(text, fileName, tableName = "data", readNotes = [],
 
   const columnTypes = inferColumnTypes(rows, columns);
   for (const { column } of mixedDates) columnTypes[column] = "string"; // Half of its dates would be read wrongly.
-  const columnProfile = profileColumns(rows, columns, columnTypes, dateOrders);
+  const columnProfile = profileColumns(rows, columns, columnTypes, dateOrders).map((profile, j) => ({
+    ...profile,
+    // How many of its blanks are in rows that stop before this column. A column of extra cells is blank in nearly every row.
+    endedEarlyCount: shape.extraColumns.includes(profile.column) ? 0 : shape.shortWidths.filter((width) => width <= j).length,
+  }));
   return {
     name: tableName,
     fileName,

@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { average, columnLetter, histogram, topNames } from "../../lib/distribution.js";
-import { count, plainIssue } from "../../lib/issueText.js";
+import { count, inShortRows, plainIssue } from "../../lib/issueText.js";
 import { formatNumber, formatShort, showValue } from "../../lib/values.js";
 
 const FIRST_COLUMNS = window.matchMedia?.("(max-width: 600px)").matches ? 6 : 20; // One below the other on a phone.
@@ -70,12 +70,18 @@ function Contents({ profile: p, cells, limits }) {
   return <Names profile={p} rowCount={cells.length} />;
 }
 
+function blanks({ missingCount: n, missingPct, endedEarlyCount: short }) {
+  if (!n) return "no blanks";
+  const which = short === n ? "" : `${short.toLocaleString("en-US")} of them `;
+  return `${n.toLocaleString("en-US")} blank (${missingPct || "under 0.1"}%)${short ? `, ${which}in ${inShortRows(short)}` : ""}`;
+}
+
 function Column({ profile: p, letter, rows, issues, onOpenIssue }) {
   const cells = useMemo(() => rows.map((r) => r[p.column]), [rows, p.column]);
   const limits = issues.find((i) => i.issue === "outlier")?.rule;
   const isProblem = issues.some((i) => i.severity !== "info");
   return (
-    <li className={isProblem ? "data-hot" : ""}>
+    <li className={isProblem ? "data-hot" : ""} tabIndex={-1}>
       <span className="data-letter" aria-hidden="true">{letter}</span>
       <h3 title={p.column}>{p.column}</h3>
       <p className="data-role">
@@ -85,7 +91,7 @@ function Column({ profile: p, letter, rows, issues, onOpenIssue }) {
         <Contents profile={p} cells={cells} limits={limits} />
       </div>
       <p className="data-facts">
-        {count(p.distinctCount, "different value")}, {p.missingCount ? `${p.missingCount.toLocaleString("en-US")} blank (${p.missingPct || "under 0.1"}%)` : "no blanks"}
+        {count(p.distinctCount, "different value")}, {blanks(p)}
       </p>
       {issues.map((issue) => (
         <button key={issue.id} type="button" className={`data-issue ${issue.severity === "info" ? "data-issue--info" : ""}`} onClick={() => onOpenIssue(issue.id)}>
@@ -100,11 +106,16 @@ function Column({ profile: p, letter, rows, issues, onOpenIssue }) {
 export function Columns({ onOpenIssue }) {
   const { columnProfile, csvData, qualityReport } = useDataDoc();
   const [showAll, setShowAll] = useState(false);
+  const listRef = useRef(null);
+  // The button is gone, so the keyboard goes on at the first column it added.
+  useEffect(() => {
+    if (showAll) listRef.current.children[FIRST_COLUMNS].focus({ preventScroll: true });
+  }, [showAll]);
   const shown = showAll ? columnProfile : columnProfile.slice(0, FIRST_COLUMNS);
   return (
     <section className="data-section" aria-labelledby="columns-title">
       <h2 id="columns-title">What is in each column</h2>
-      <ul className="data-columns" aria-labelledby="columns-title">
+      <ul className="data-columns" ref={listRef} aria-labelledby="columns-title">
         {shown.map((p, i) => (
           <Column
             key={p.column}

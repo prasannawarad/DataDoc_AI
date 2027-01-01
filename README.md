@@ -58,7 +58,7 @@ If the AI is missing, over its limit or slow, the app says so and the rest keeps
 
 Files are parsed and queried in the browser. Nothing is sent until you use an AI feature. The Ask and Summary pages say what goes out, and "See exactly what is sent" shows the request itself:
 
-- **A plain English question** sends the question, the row count, and each column's name, type, number of distinct values and up to 3 example values (40 characters each). Only the first 60 columns of a table are sent. With two tables open, it sends this for both, with the second one's name, which comes from its file name.
+- **A plain English question** sends the question, the row and column counts, and each column's name, type, number of distinct values and up to 3 example values (40 characters each). Only the first 60 columns of a table are sent. With two tables open, it sends this for both, with the second one's name, which comes from its file name.
 - **Write AI summary** sends the same column details for the main table, its first 5 rows (cells cut to 80 characters), the quality score and up to 20 issue descriptions, which can quote cells (cut to 80 characters). The second table isn't sent.
 
 The server passes this to the Google Gemini API. A very small file can fit in that sample completely, so don't use the AI features on data you can't share. The code is `client/src/lib/aiPayload.js`.

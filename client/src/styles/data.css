@@ -24,8 +24,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
   gap: 1px;
-  border: 1px solid var(--grid);
-  background: var(--head);
+  padding: 1px; /* Room for the lines around the cells. */
   font-variant-numeric: tabular-nums;
 }
 .data-columns > li {
@@ -176,7 +175,7 @@
 }
 .data-averages h2 {
   margin-bottom: 22px;
-  font-size: clamp(36px, 4.4vw, 64px);
+  font-size: clamp(27px, 2.5vw, 36px);
 }
 .data-under {
   font-size: 16px;

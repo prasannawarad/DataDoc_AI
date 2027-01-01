@@ -621,6 +621,13 @@ h1:focus {
   overflow: visible;
   pointer-events: none;
 }
+/* On paper the text can be smaller than on screen, where it was measured. */
+@media print {
+  .marked > .ink {
+    width: 100%;
+    height: 100%;
+  }
+}
 .ink--inline {
   position: static;
   display: block;
@@ -879,7 +886,7 @@ h1:focus {
   }
 }
 /* A finger needs more room than a mouse. */
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 760px) {
   .sheet:has(.mk--button) tbody :is(th, td) {
     height: 44px;
   }
