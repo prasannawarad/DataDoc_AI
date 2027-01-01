@@ -4,6 +4,7 @@ import { ROUTES } from "../../constants.js";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { count } from "../../lib/issueText.js";
 import { linesName, marksFor, MAX_ROWS } from "../../lib/issueView.js";
+import { showValue } from "../../lib/values.js";
 import { HowItWasRead } from "../common/HowItWasRead.jsx";
 import { MarkedTable } from "../common/MarkedTable.jsx";
 import { NextStep } from "../common/NextStep.jsx";
@@ -20,7 +21,8 @@ export function DataPage() {
     const rows = csvData.slice(0, MAX_ROWS);
     return { rows, marks: marksFor(qualityReport.issues, { rows, columns, rowLines }) };
   }, [csvData, columns, rowLines, qualityReport]);
-  const hasProblems = qualityReport.issues.length > 0;
+  const hasProblems = qualityReport.summary.total > 0;
+  const hasSpaceMarks = useMemo(() => rows.some((r) => columns.some((c) => showValue(r[c]) !== r[c] && showValue(r[c]).includes("␣"))), [rows, columns]);
 
   const openIssue = (id) => {
     setOpenIssueId(id);
@@ -40,10 +42,11 @@ export function DataPage() {
         </h1>
         <p>
           {marks.length
-            ? "Your file as it was read, with the problems marked. Press a mark to see what it means."
+            ? "Your file as it was read, with the problems marked. Press a mark to open its problem."
             : hasProblems
               ? "Your file as it was read. There is nothing to mark in the rows shown here. The Problems page has the rows that need a look."
               : "Your file as it was read. Nothing in it needed a mark."}
+          {hasSpaceMarks && " ␣ is a space at the start or end that you can't normally see."}
         </p>
       </div>
       <MarkedTable

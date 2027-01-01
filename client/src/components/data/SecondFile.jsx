@@ -39,7 +39,7 @@ function Join({ join, rowCount, tableName, onRun }) {
 
 /** Add a second CSV and pick from the suggested ways to join it. */
 export function SecondFile({ onRunQuery }) {
-  const { csvData, secondTable, readingSecond, addSecondTable, clearSecondTable, joinSuggestions } = useDataDoc();
+  const { csvData, fileName, secondTable, readingSecond, addSecondTable, clearSecondTable, joinSuggestions } = useDataDoc();
   const inputRef = useRef(null);
   const choose = () => inputRef.current?.click();
 
@@ -50,7 +50,7 @@ export function SecondFile({ onRunQuery }) {
     });
 
   return (
-    <section className="data-section" aria-labelledby="second-title">
+    <section className="data-section data-more" aria-labelledby="second-title">
       <h2 id="second-title">{secondTable ? "Your second file" : "Add a second file"}</h2>
       <input
         ref={inputRef}
@@ -79,10 +79,13 @@ export function SecondFile({ onRunQuery }) {
         </div>
       ) : (
         <>
+          <div className="data-pair">
+            <p><strong>{fileName}</strong> {count(csvData.length, "row")}, called <code>data</code> in SQL</p>
+            <p><strong>{secondTable.fileName}</strong> {count(secondTable.rows.length, "row")}, called <code>{secondTable.name}</code> in SQL</p>
+          </div>
           <div className="data-second">
             <p>
-              <strong>{secondTable.fileName}</strong>, {count(secondTable.rows.length, "row")}, called <code>{secondTable.name}</code> in SQL.
-              Columns: {secondTable.columns.slice(0, MAX_COLUMNS).join(", ")}
+              Its columns: {secondTable.columns.slice(0, MAX_COLUMNS).join(", ")}
               {secondTable.columns.length > MAX_COLUMNS && ` and ${secondTable.columns.length - MAX_COLUMNS} more`}.
             </p>
             <div className="actions">

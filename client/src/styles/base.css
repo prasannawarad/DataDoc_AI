@@ -530,6 +530,12 @@ h1:focus {
   font-weight: 600;
   font-size: 15px;
 }
+.sql-head > :first-child {
+  font-size: inherit;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: normal;
+}
 .sql pre {
   max-height: 260px;
   overflow-y: auto;
@@ -581,6 +587,10 @@ h1:focus {
   min-width: 0;
 }
 .chart figcaption {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3; /* A header can be 3,000 characters long. */
+  overflow: hidden;
   margin-bottom: 6px;
   font-weight: 700;
   overflow-wrap: anywhere;

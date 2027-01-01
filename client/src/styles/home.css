@@ -33,7 +33,7 @@
   background-position: 0 8px, 55px 0;
 }
 .home-hero h1 {
-  grid-column: 1 / -1;
+  grid-area: 1 / 1 / auto / -1;
   font-size: clamp(46px, 6.1vw, 104px);
   line-height: 0.96;
 }
@@ -62,6 +62,7 @@
   line-height: 1.35;
 }
 .home-grade {
+  grid-area: 2 / 2;
   position: relative;
   z-index: 3;
   margin: 0 30px -12px 0;
@@ -125,6 +126,11 @@
 .home-sheet {
   position: relative;
   --row: 38px;
+}
+/* Everything fits, unless someone sets wider text. */
+.home-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 .home-sheet table {
   width: 100%;
@@ -221,7 +227,6 @@
   font: 600 18.5px/1 var(--hand);
   color: var(--red);
   text-align: left;
-  white-space: normal;
   clip-path: inset(-6px 100% -6px 0);
   animation: home-write 0.5s linear forwards;
 }
@@ -246,6 +251,15 @@
     --ink-colour: #fff;
     background: var(--red);
     color: #fff;
+  }
+}
+/* The worst typo asks for a look, once, when the pen is done. */
+.home-pulse {
+  animation: home-pulse 0.7s ease-in-out backwards;
+}
+@keyframes home-pulse {
+  40% {
+    transform: scale(1.28);
   }
 }
 /* A cleaned result: the rows close up */
@@ -453,6 +467,29 @@
 }
 .home-regions .home-merged {
   opacity: 0;
+}
+
+/* What the one typo does, in two numbers */
+.home-figures {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 10px 20px;
+  margin-top: 44px;
+}
+.home-figures b {
+  font-size: clamp(72px, 8.4vw, 128px);
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  color: var(--red);
+}
+.home-figures b + svg + b {
+  color: var(--blue);
+}
+.home-figures span {
+  grid-column: 1 / -1;
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 /* Then ask it something */
@@ -690,6 +727,9 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
   }
+  .home-figures {
+    display: none;
+  }
   .home-story .home-lead {
     max-width: 54ch;
     min-height: 3em; /* Both texts fit, so the chart below stays put. */
@@ -722,14 +762,11 @@
     padding-block: 56px;
   }
   .home-hero {
-    grid-template-columns: minmax(min-content, 1fr) auto;
-    align-items: start;
-    gap: 0 8px;
+    display: block;
     padding-block: 10px 18px;
     background-position: 0 8px, 27px 0;
   }
   .home-hero h1 {
-    grid-column: 1;
     max-width: 6.6em;
     font-size: clamp(42px, 12.6vw, 60px);
   }
@@ -754,11 +791,15 @@
     font-size: 14.5px;
   }
   .home-pitch {
-    grid-area: 2 / 1 / auto / -1;
+    clear: both;
   }
   .home-grade {
-    grid-area: 1 / 2;
-    margin: 6px 4px 0 -60px;
+    float: right;
+    height: 50px; /* less than the circle, so the second line of the title can pass under it */
+    margin: 6px 4px 0 0;
+  }
+  .home-state {
+    white-space: normal;
   }
   .home-grade .grade {
     padding: 9px 8px 7px;
@@ -794,7 +835,12 @@
   .home-sheet {
     --row: 34px;
   }
-  .home-sheet table {
+  /* Everything fits, unless someone sets wider text. */
+.home-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.home-sheet table {
     font-size: 14px;
   }
   .home-sheet th,

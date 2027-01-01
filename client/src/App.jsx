@@ -14,6 +14,7 @@ import { ReadingStrip } from "./components/layout/ReadingStrip.jsx";
 import { TopBar } from "./components/layout/TopBar.jsx";
 import { ProblemsPage } from "./components/problems/ProblemsPage.jsx";
 import { QueryPage } from "./components/query/QueryPage.jsx";
+import { loadPlotly } from "./lib/plotly.js";
 import { RequireData } from "./components/routing/RequireData.jsx";
 
 const HOME_TITLE = document.title; // From index.html.
@@ -39,13 +40,22 @@ function NotFound() {
 const withData = (page) => <RequireData>{page}</RequireData>;
 
 export function AppShell() {
-  const { setError, error, failedSql, fileName } = useDataDoc();
+  const { setError, error, failedSql, fileName, datasetId } = useDataDoc();
   const { pathname } = useLocation();
 
   // A layout effect, so it runs before a page scrolls to its own content.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
+
+  // Most files lead to a chart, and its library is big. Get it while nothing else is going on.
+  useEffect(() => {
+    if (!datasetId) return undefined;
+    const load = () => loadPlotly().catch(() => {}); // The chart itself reports a failure.
+    if (!window.requestIdleCallback) return void setTimeout(load, 3000); // Safari
+    const id = window.requestIdleCallback(load);
+    return () => window.cancelIdleCallback(id);
+  }, [datasetId]);
 
   // The button that led here is gone, so the keyboard and the screen reader go to the new page's title.
   const lastPath = useRef(pathname);

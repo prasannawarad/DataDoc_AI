@@ -20,6 +20,7 @@ export function Averages({ onRunQuery, onOpenIssue }) {
     groups.find((p) => p.role === "categorical") ??
     [...groups].sort((a, b) => a.distinctCount - b.distinctCount)[0]
   )?.column;
+  const group = columnProfile.find((p) => p.column === x);
 
   const sql = y && x && `SELECT ${quoteIdent(x)}, AVG(${quoteIdent(y)}) AS average FROM data GROUP BY ${quoteIdent(x)} ORDER BY AVG(${quoteIdent(y)}) DESC LIMIT ${MAX_BARS}`;
   const result = useMemo(() => sql && executeQuery(csvData, columns, sql), [csvData, columns, sql]);
@@ -29,41 +30,44 @@ export function Averages({ onRunQuery, onOpenIssue }) {
   const outliers = qualityReport.issues.find((i) => i.issue === "outlier" && i.column === y);
 
   return (
-    <section className="data-section" aria-labelledby="averages-title">
-      <h2 id="averages-title">Compare averages</h2>
-      <div className="data-choose">
-        <label>
-          Average{" "}
-          <select className="select" value={y} onChange={(e) => setY(e.target.value)}>
-            {numbers.map((p) => (
-              <option key={p.column}>{p.column}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          by{" "}
-          <select className="select" value={x} onChange={(e) => setX(e.target.value)}>
-            {groups.map((p) => (
-              <option key={p.column}>{p.column}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {outliers && (
-        <p className="data-warning">
-          <button type="button" className="link" onClick={() => onOpenIssue(outliers.id)}>
-            {plainIssue(outliers).title}
+    <section className="data-section data-averages" aria-labelledby="averages-title">
+      <div>
+        <h2 id="averages-title">Compare averages</h2>
+        <div className="data-choose">
+          <label>
+            Average{" "}
+            <select className="select" value={y} onChange={(e) => setY(e.target.value)}>
+              {numbers.map((p) => (
+                <option key={p.column}>{p.column}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            by{" "}
+            <select className="select" value={x} onChange={(e) => setX(e.target.value)}>
+              {groups.map((p) => (
+                <option key={p.column}>{p.column}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {outliers && (
+          <p className="data-warning">
+            <button type="button" className="link" onClick={() => onOpenIssue(outliers.id)}>
+              {plainIssue(outliers).title}
+            </button>
+            {" "}
+            That can pull an average far up or down, so have a look first.
+          </p>
+        )}
+        <p className="data-under">
+          {group.distinctCount + (group.missingCount ? 1 : 0) > MAX_BARS && <span>These are the {MAX_BARS} highest. </span>}
+          <button type="button" className="link" onClick={() => onRunQuery(sql, { question: title, explanation: "The highest average first." })}>
+            Open it in Ask, with the SQL
           </button>
-          , and they can pull an average far up or down. Look at them first.
         </p>
-      )}
+      </div>
       <Chart key={sql} data={result} type="bar" config={config} />
-      <p className="data-under">
-        {result.rows.length === MAX_BARS && <span>These are the {MAX_BARS} highest. </span>}
-        <button type="button" className="link" onClick={() => onRunQuery(sql, { question: title, explanation: "The highest average first." })}>
-          Open it in Ask, with the SQL
-        </button>
-      </p>
     </section>
   );
 }

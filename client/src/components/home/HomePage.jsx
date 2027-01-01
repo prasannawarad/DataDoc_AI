@@ -25,6 +25,13 @@ export function HomePage() {
   return (
     <div className="home">
       <section className="home-hero">
+        {/* First, so the title flows around it on a phone. */}
+        <div className="home-grade">
+          <span className="sr">The sample file below gets </span>
+          <Grade score={sample.score} size="l" draw delay={2.1}>
+            <span className="home-grade-count">{sample.problemCount} problems</span>
+          </Grade>
+        </div>
         <h1>
           A <Marked as="em" mark="under" seed={3} draw delay={0.1}>red pen</Marked> for messy spreadsheets
         </h1>
@@ -37,12 +44,6 @@ export function HomePage() {
             <button type="button" className="btn btn--line" onClick={chooseFile}>Open my CSV</button>
             <p>Your file is read in this browser. No sign-up, and no AI needed for any of this.</p>
           </div>
-        </div>
-        <div className="home-grade">
-          <span className="sr">The sample file below gets </span>
-          <Grade score={sample.score} size="l" draw delay={2.1}>
-            <span className="home-grade-count">{sample.problemCount} problems</span>
-          </Grade>
         </div>
       </section>
 

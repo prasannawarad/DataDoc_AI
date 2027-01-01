@@ -91,7 +91,7 @@ function findRole({ column, type, distinctCount, min, max }, values, isUnique, r
       : role("measure", "Numbers you can add up or average.");
   }
   if (distinctCount <= MAX_CATEGORIES && distinctCount <= values.length / 2) {
-    return role("categorical", distinctCount === 1 ? "The same value in every row that has one." : `${distinctCount} different values. Good for comparing groups.`);
+    return role("categorical", distinctCount === 1 ? "The same value in every row that has one." : "Good for comparing groups.");
   }
   if (isCode && distinctCount >= values.length * 0.8) return role("identifier", "Short codes that rarely repeat.");
   return role("free_text", "Mostly different text in each row.");

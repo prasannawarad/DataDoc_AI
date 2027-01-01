@@ -14,6 +14,8 @@ const FIRST_MARK = 0.3; // Seconds until the pen starts, then between two rows.
 const NEXT_MARK = 0.3;
 
 const marked = rows.filter((r) => r.problem);
+const WORST = "14900";
+const PULSE = FIRST_MARK + marked.length * NEXT_MARK + 0.9;
 const startOf = (row) => FIRST_MARK + marked.indexOf(row) * NEXT_MARK;
 
 function Cell({ row, column }) {
@@ -22,7 +24,14 @@ function Cell({ row, column }) {
   if (!mark) return text;
   const delay = startOf(row) + (column === "revenue" ? 0.15 : 0);
   return (
-    <Marked mark={mark} seed={row.line} draw delay={delay} className={text ? "mk" : "mk mk--blank"}>
+    <Marked
+      mark={mark}
+      seed={row.line}
+      draw
+      delay={delay}
+      className={`mk ${text ? "" : "mk--blank"} ${text === WORST ? "home-pulse" : ""}`}
+      style={text === WORST ? { animationDelay: `${PULSE}s` } : undefined}
+    >
       {text || <><span aria-hidden="true">?</span><span className="sr">blank</span></>}
     </Marked>
   );
@@ -111,69 +120,71 @@ export function SampleSheet() {
         <p className="home-state" role="status">
           {cleaned
             ? <>{problems[cleaned].kind === "duplicates" ? "Repeats removed" : "Without those rows"}: {problems[cleaned].left} rows left. <span>The file isn&apos;t changed.</span></>
-            : isPhone ? "Tap a red note to see why" : "Click a red mark to see why"}
+            : isPhone ? "Tap a red note" : "Click a red mark to see why"}
         </p>
         {cleaned && <button type="button" className="link" ref={undoRef} onClick={undo}>Undo</button>}
       </div>
 
       <div className="home-sheet" ref={sheetRef}>
-        <table>
-          <caption className="sr">{rows.length} rows of {sample.fileName}, with the problems DataDoc marked</caption>
-          <thead>
-            <tr className="home-letters" aria-hidden="true">
-              <td className="home-no" />
-              {shownColumns.map((c) => <td key={c} className={HIDES[c] ?? ""}>{LETTERS[columns.indexOf(c)]}</td>)}
-              {!isPhone && <td />}
-            </tr>
-            <tr>
-              <th scope="col" className="home-no"><span className="sr">Row </span>1</th>
-              {shownColumns.map((c) => (
-                <th key={c} scope="col" data-column={c} className={`${NUMBERS.has(c) ? "n" : ""} ${HIDES[c] ?? ""}`}>{c}</th>
-              ))}
-              {!isPhone && <th scope="col"><span className="sr">Note</span></th>}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => {
-              const isOpen = open?.line === row.line;
-              const next = rows.slice(i + 1).find((r) => !cleaned || r.problem !== cleaned);
-              const classes = [
-                row.problem && "home-has",
-                isOpen && "home-lit",
-                row.problem && row.problem === cleaned && "home-gone",
-                next && next.line !== row.line + 1 && "home-skip",
-              ].filter(Boolean).join(" ");
-              // The note is the button; a click anywhere on the row is a bigger target for the same thing.
-              const onClick = row.problem && ((e) => {
-                const main = e.currentTarget.dataset.note ? e.currentTarget.previousElementSibling : e.currentTarget;
-                toggle(row, main);
-              });
-              const note = row.problem && <Note row={row} isOpen={isOpen} />;
-              const hasNoteRow = isPhone && note;
-              return (
-                <Fragment key={row.line}>
-                  <tr data-line={row.line} className={hasNoteRow ? classes.replace("home-skip", "") : classes} onClick={onClick}>
-                    <th scope="row" className="home-no"><div>{row.line}</div></th>
-                    {shownColumns.map((c, j) => (
-                      <td key={c} className={`${NUMBERS.has(c) ? "n" : ""} ${HIDES[c] ?? ""} ${row.marks?.[c] ? "hot" : ""}`}>
-                        <div><Cell row={row} column={c} /></div>
-                        {j === 0 && row.marks?.["*"] && strikeWidth > 0 && (
-                          <Ink type="strike" width={strikeWidth} height={38} seed={row.line} draw delay={startOf(row)} />
-                        )}
-                      </td>
-                    ))}
-                    {!isPhone && <td className="home-note-cell"><div>{note}</div></td>}
-                  </tr>
-                  {hasNoteRow && (
-                    <tr data-note={row.line} className={`${classes} home-note-row`} onClick={onClick}>
-                      <td colSpan={shownColumns.length + 1}><div>{note}</div></td>
+        <div className="home-scroll">
+          <table>
+            <caption className="sr">{rows.length} rows of {sample.fileName}, with the problems DataDoc marked</caption>
+            <thead>
+              <tr className="home-letters" aria-hidden="true">
+                <td className="home-no" />
+                {shownColumns.map((c) => <td key={c} className={HIDES[c] ?? ""}>{LETTERS[columns.indexOf(c)]}</td>)}
+                {!isPhone && <td />}
+              </tr>
+              <tr>
+                <th scope="col" className="home-no"><span className="sr">Row </span>1</th>
+                {shownColumns.map((c) => (
+                  <th key={c} scope="col" data-column={c} className={`${NUMBERS.has(c) ? "n" : ""} ${HIDES[c] ?? ""}`}>{c}</th>
+                ))}
+                {!isPhone && <th scope="col"><span className="sr">Note</span></th>}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => {
+                const isOpen = open?.line === row.line;
+                const next = rows.slice(i + 1).find((r) => !cleaned || r.problem !== cleaned);
+                const classes = [
+                  row.problem && "home-has",
+                  isOpen && "home-lit",
+                  row.problem && row.problem === cleaned && "home-gone",
+                  next && next.line !== row.line + 1 && "home-skip",
+                ].filter(Boolean).join(" ");
+                // The note is the button; a click anywhere on the row is a bigger target for the same thing.
+                const onClick = row.problem && ((e) => {
+                  const main = e.currentTarget.dataset.note ? e.currentTarget.previousElementSibling : e.currentTarget;
+                  toggle(row, main);
+                });
+                const note = row.problem && <Note row={row} isOpen={isOpen} />;
+                const hasNoteRow = isPhone && note;
+                return (
+                  <Fragment key={row.line}>
+                    <tr data-line={row.line} className={hasNoteRow ? classes.replace("home-skip", "") : classes} onClick={onClick}>
+                      <th scope="row" className="home-no"><div>{row.line}</div></th>
+                      {shownColumns.map((c, j) => (
+                        <td key={c} className={`${NUMBERS.has(c) ? "n" : ""} ${HIDES[c] ?? ""} ${row.marks?.[c] ? "hot" : ""}`}>
+                          <div><Cell row={row} column={c} /></div>
+                          {j === 0 && row.marks?.["*"] && strikeWidth > 0 && (
+                            <Ink type="strike" width={strikeWidth} height={38} seed={row.line} draw delay={startOf(row)} />
+                          )}
+                        </td>
+                      ))}
+                      {!isPhone && <td className="home-note-cell"><div>{note}</div></td>}
                     </tr>
-                  )}
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
+                    {hasNoteRow && (
+                      <tr data-note={row.line} className={`${classes} home-note-row`} onClick={onClick}>
+                        <td colSpan={shownColumns.length + 1}><div>{note}</div></td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
         {openRow && (
           <ProblemSlip
             key={open.line}

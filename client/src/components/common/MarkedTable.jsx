@@ -94,7 +94,7 @@ export function MarkedTable({ columns, rows, label, numbers, numbersLabel = "row
   return (
     <div className={`sheet ${tone === "answer" ? "sheet--answer" : ""}`}>
       <div className="sheet-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label={label}>
-        <table ref={tableRef}>
+        <table ref={tableRef} aria-label={label}>
           <thead>
             <tr>
               {numbers && <th scope="col" className="no" ref={headRef}>{numbersLabel}</th>}

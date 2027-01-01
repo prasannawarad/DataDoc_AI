@@ -42,6 +42,12 @@ export function RegionStory() {
             ? `With the spellings joined, and blank regions and two orders priced 100 times too high left out, East leads. North drops from ${averageOf(asWritten, "North")} to ${averageOf(cleaned, "NORTH")}.`
             : "One of its 47 orders is headphones at 14900 instead of 149. West and East are each split in two."}
         </p>
+        <p className="home-figures" aria-hidden="true">
+          <b>{averageOf(asWritten, "North")}</b>
+          <svg viewBox="0 0 60 24" width="60" height="24"><path d="M2 12h54M46 3l10 9-10 9" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <b>{averageOf(cleaned, "NORTH")}</b>
+          <span>North&apos;s average order, before and after</span>
+        </p>
       </div>
 
       <div>

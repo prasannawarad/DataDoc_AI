@@ -1,9 +1,9 @@
-/** A query with its caption. onEdit adds a link-like button (label: editLabel). */
-export function SqlBlock({ sql, title = "The SQL behind this", onEdit, editLabel = "Edit in Ask" }) {
+/** A query with its caption. onEdit adds a link-like button (label: editLabel). as: the heading of the caption. */
+export function SqlBlock({ sql, title = "The SQL behind this", onEdit, editLabel = "Edit in Ask", as: Title = "h2" }) {
   return (
     <div className="sql">
       <div className="sql-head">
-        <span>{title}</span>
+        <Title>{title}</Title>
         {onEdit && (
           <button type="button" className="link" onClick={onEdit}>
             {editLabel}

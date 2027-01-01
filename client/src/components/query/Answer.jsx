@@ -105,6 +105,7 @@ export function Answer({ entry }) {
       )}
 
       <SqlBlock
+        as="h3"
         sql={sql}
         title={byAi ? "Gemini wrote this SQL, and your browser ran it. Check that it asks what you meant." : "The SQL that ran, in your browser"}
         editLabel="Edit it"

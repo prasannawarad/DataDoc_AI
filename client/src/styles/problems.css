@@ -301,8 +301,8 @@
     border-bottom: 2px solid var(--red);
   }
   .pb-score {
-    gap: 14px;
-    padding: 0 var(--edge) 4px 20px;
+    gap: 17px;
+    padding: 0 var(--edge) 2px 15px;
   }
   .pb-score .grade {
     padding: 8px 6px;
@@ -315,14 +315,17 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0 12px;
+    gap: 0 8px;
   }
   .pb-score h2 {
     margin: 0;
-    font-size: 19px;
+    font-size: 18px;
+  }
+  .pb-counted {
+    font-size: 14px;
   }
   .pb-counted summary {
-    padding: 11px 0;
+    padding: 12px 0 13px;
   }
   .pb-counted[open] {
     flex: 1 1 100%;
@@ -354,18 +357,14 @@
   }
   .pb-list button {
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 9px;
+    gap: 16px;
     min-height: 44px;
-    padding: 0 12px 0 10px;
+    padding: 0 12px 0 15px;
     border: 1px solid var(--grid);
     border-radius: 5px;
   }
   .pb-icon {
     padding-left: 0;
-  }
-  .pb-icon .ink {
-    width: 24px;
-    height: auto;
   }
   .pb-title {
     overflow: hidden;

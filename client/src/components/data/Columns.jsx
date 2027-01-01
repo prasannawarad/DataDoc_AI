@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
+import { average, columnLetter, histogram, topNames } from "../../lib/distribution.js";
 import { count, plainIssue } from "../../lib/issueText.js";
-import { formatNumber, formatShort, showValue, toNumber } from "../../lib/values.js";
+import { formatNumber, formatShort, showValue } from "../../lib/values.js";
 
-const FIRST_COLUMNS = 20;
-const TOP = 3;
+const FIRST_COLUMNS = window.matchMedia?.("(max-width: 600px)").matches ? 6 : 20; // One below the other on a phone.
+const MAX_TEXT = 60;
 const ROLES = {
   primary_key: "ID for each row",
   identifier: "ID",
@@ -17,109 +18,104 @@ const ROLES = {
 };
 const canAverage = (p) => p.type === "number" && (p.role === "measure" || p.role === "currency");
 
-/** Averages of the number columns that measure something. Blank and text cells are skipped. */
-function averages(rows, profile) {
-  return new Map(
-    profile.filter(canAverage).map(({ column }) => {
-      const values = rows.map((r) => toNumber(r[column])).filter((v) => v !== null);
-      return [column, values.reduce((a, b) => a + b, 0) / values.length];
-    })
-  );
-}
-
-/** Lowest to highest as a line, with the average where it falls: far to one side means a few values are extreme. */
-function Range({ min, max, average, column }) {
-  if (min === max) return `always ${formatNumber(min, column)}`;
+/** Bars from the lowest value to the highest, with the ends written under them. Steps with only outliers are red. */
+function Spread({ profile: { column, type, min, max }, cells, limits }) {
+  const bins = useMemo(() => histogram(cells, type, limits), [cells, type, limits]);
+  const isNumber = type === "number";
+  const show = (v) => (isNumber ? formatNumber(v, column) : v);
+  if (!bins) return <p>Always {show(min)}</p>;
+  const most = Math.max(...bins.map((b) => b.count));
   return (
     <>
-      <span className="data-range" aria-hidden="true">
-        <i style={{ left: `${((average - min) / (max - min)) * 100}%` }} />
-      </span>
-      {formatNumber(min, column)} to {formatNumber(max, column)}, average {formatShort(average, column)}
-    </>
-  );
-}
-
-/** The share of the most common values. The pale rest is every other value, and the blanks. */
-function TopValues({ values, rowCount }) {
-  const top = values.slice(0, TOP);
-  return (
-    <>
-      <span className="data-parts" aria-hidden="true">
-        {top.map(({ value, count: n }) => (
-          <i key={value} style={{ width: `${(n / rowCount) * 100}%` }} />
+      <div className="data-spread" aria-hidden="true">
+        {bins.map((bin, i) => (
+          <i key={i} className={bin.isOdd ? "data-odd" : ""} style={{ "--share": bin.count / most, minHeight: bin.count ? 4 : 0 }} />
         ))}
-      </span>
-      {top.map(({ value, count: n }, i) => (
-        <span key={value}>
-          {i > 0 && ", "}
-          {showValue(value).slice(0, 60)} <b>{n.toLocaleString("en-US")}</b>
-        </span>
-      ))}
+      </div>
+      <p className="data-ends">
+        <span>{show(min)}</span>
+        <span className="sr"> to </span>
+        <span>{show(max)}</span>
+      </p>
+      {isNumber && <p>Average {formatShort(average(cells), column)}</p>}
     </>
   );
 }
 
-function Contents({ profile: p, average, rowCount }) {
-  if (average !== undefined) return <Range min={p.min} max={p.max} average={average} column={p.column} />;
-  if (p.role === "date") return `${p.min} to ${p.max}`;
-  if (!p.topValues.length) return "nothing";
-  // In a column of unique values the "top" ones appear once or twice, which says nothing.
-  if (p.topValues[0].count < 3) return <span className="data-example">such as {showValue(p.topValues[0].value)}</span>;
-  return <TopValues values={p.topValues} rowCount={rowCount} />;
+/** The most common values with their number of rows. */
+function Names({ profile, rowCount }) {
+  const { names, others } = topNames(profile, rowCount);
+  const most = Math.max(names[0].count, others?.count ?? 0);
+  return (
+    <ul className="data-names" aria-label="Most common values">
+      {names.map(({ value, count: n }) => (
+        <li key={value} style={{ "--share": n / most }}>
+          <span>{showValue(value).slice(0, MAX_TEXT)}</span> <b>{n.toLocaleString("en-US")}</b>
+        </li>
+      ))}
+      {others && (
+        <li className="data-others" style={{ "--share": others.count / most }}>
+          <span>{count(others.values, "other value")}</span> <b>{others.count.toLocaleString("en-US")}</b>
+        </li>
+      )}
+    </ul>
+  );
 }
 
-/** What each column is, what it holds, and its problems. A table on wide screens, one block per column on phones. */
+function Contents({ profile: p, cells, limits }) {
+  if (p.role === "date" || canAverage(p)) return <Spread profile={p} cells={cells} limits={limits} />;
+  if (!p.topValues.length) return null;
+  // In a column of unique values the "top" ones appear once or twice, which says nothing.
+  if (p.topValues[0].count < 3) return <p className="data-example">such as <b>{showValue(p.topValues[0].value)}</b></p>;
+  return <Names profile={p} rowCount={cells.length} />;
+}
+
+function Column({ profile: p, letter, rows, issues, onOpenIssue }) {
+  const cells = useMemo(() => rows.map((r) => r[p.column]), [rows, p.column]);
+  const limits = issues.find((i) => i.issue === "outlier")?.rule;
+  const isProblem = issues.some((i) => i.severity !== "info");
+  return (
+    <li className={isProblem ? "data-hot" : ""}>
+      <span className="data-letter" aria-hidden="true">{letter}</span>
+      <h3 title={p.column}>{p.column}</h3>
+      <p className="data-role">
+        <b>{ROLES[p.role]}.</b> {p.reason}
+      </p>
+      <div className="data-holds">
+        <Contents profile={p} cells={cells} limits={limits} />
+      </div>
+      <p className="data-facts">
+        {count(p.distinctCount, "different value")}, {p.missingCount ? `${p.missingCount.toLocaleString("en-US")} blank (${p.missingPct || "under 0.1"}%)` : "no blanks"}
+      </p>
+      {issues.map((issue) => (
+        <button key={issue.id} type="button" className={`data-issue ${issue.severity === "info" ? "data-issue--info" : ""}`} onClick={() => onOpenIssue(issue.id)}>
+          {plainIssue(issue).title}
+        </button>
+      ))}
+    </li>
+  );
+}
+
+/** What each column is, what it holds, and its problems: one cell per column, lettered like the sheet. */
 export function Columns({ onOpenIssue }) {
   const { columnProfile, csvData, qualityReport } = useDataDoc();
   const [showAll, setShowAll] = useState(false);
-  const averageOf = useMemo(() => averages(csvData, columnProfile), [csvData, columnProfile]);
   const shown = showAll ? columnProfile : columnProfile.slice(0, FIRST_COLUMNS);
-
-  // The roles are spelled out because the phone layout changes display, which drops them in some browsers.
   return (
     <section className="data-section" aria-labelledby="columns-title">
       <h2 id="columns-title">What is in each column</h2>
-      <table className="data-columns" role="table" aria-labelledby="columns-title">
-        <thead role="rowgroup">
-          <tr role="row">
-            {["Column", "What it holds", "Different values", "Blank", "Problems"].map((h) => (
-              <th key={h} scope="col" role="columnheader">{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody role="rowgroup">
-          {shown.map((p) => {
-            const issues = qualityReport.issues.filter((i) => i.column === p.column);
-            return (
-              <tr key={p.column} role="row">
-                <th scope="row" role="rowheader">
-                  <span className="data-name">{p.column}</span>
-                  <small>
-                    <b>{ROLES[p.role]}.</b> {p.reason}
-                  </small>
-                </th>
-                <td role="cell" className="data-holds">
-                  <Contents profile={p} average={averageOf.get(p.column)} rowCount={csvData.length} />
-                </td>
-                <td role="cell" data-label="Different values">{p.distinctCount.toLocaleString("en-US")}</td>
-                <td role="cell" data-label="Blank">
-                  {p.missingCount ? `${p.missingCount.toLocaleString("en-US")} (${p.missingPct || "under 0.1"}%)` : "none"}
-                </td>
-                <td role="cell" className="data-issues">
-                  {issues.length
-                    ? issues.map((issue) => (
-                        <button key={issue.id} type="button" onClick={() => onOpenIssue(issue.id)}>
-                          {plainIssue(issue).title}
-                        </button>
-                      ))
-                    : <span className="data-none">none found</span>}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <ul className="data-columns" aria-labelledby="columns-title">
+        {shown.map((p, i) => (
+          <Column
+            key={p.column}
+            profile={p}
+            letter={columnLetter(i)}
+            rows={csvData}
+            issues={qualityReport.issues.filter((issue) => issue.column === p.column)}
+            onOpenIssue={onOpenIssue}
+          />
+        ))}
+      </ul>
       {shown.length < columnProfile.length && (
         <button type="button" className="link" onClick={() => setShowAll(true)}>
           Show all {columnProfile.length} columns

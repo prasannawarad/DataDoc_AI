@@ -466,11 +466,11 @@ it("runs a suggested join", () => {
 it("says what each column holds, and a problem there opens", async () => {
   openSample();
   goTo("Data");
-  const row = (name) => within(screen.getByRole("table", { name: "What is in each column" })).getByRole("rowheader", { name: new RegExp(`^${name}`) }).closest("tr");
-  expect(row("order_id").textContent).toMatch(/ID for each row\. .*such as ORD-.*200none/);
+  const row = (name) => screen.getByRole("heading", { level: 3, name }).closest("li");
+  expect(row("order_id").textContent).toMatch(/ID for each row\. .*such as ORD-.*200 different values, no blanks/);
   expect(row("order_date").textContent).toMatch(/Date\..*2024-01-01 to 2024-12-29/);
-  expect(row("revenue").textContent).toMatch(/Money\..*18 to 14,900, average 312.49/);
-  expect(row("region").textContent).toMatch(/Category\..*West 86, North 47.*5 \(2.5%\)/);
+  expect(row("revenue").textContent).toMatch(/Money\..*18 to 14,900Average 312.49/);
+  expect(row("region").textContent).toMatch(/Category\..*West 86North 47.*2 other values 5.*6 different values, 5 blank \(2.5%\)/);
   click("Same region, different spelling", within(row("region")));
   expect(await problem("Same region, different spelling")).toBeTruthy();
 });
