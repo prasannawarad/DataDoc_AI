@@ -70,6 +70,9 @@ export function formatNumber(n, column = "") {
   return n.toLocaleString("en-US", { ...digits, useGrouping: !isIdName(column) && !isYearName(column) });
 }
 
+/** The same for big figures and chart labels: two decimals are enough there. */
+export const formatShort = (n, column = "") => formatNumber(Math.abs(n) >= 1 ? Math.round(n * 100) / 100 : n, column);
+
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const MONTH = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
 const TIME = "(?:[T ,]+(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.\\d+)?)?\\s*(AM|PM)?\\s*(Z|[+-]\\d{2}:?\\d{2})?)?";

@@ -1,6 +1,6 @@
 /* The Ask page */
 .ask-box {
-  padding: 30px var(--edge) 22px;
+  padding: 30px var(--edge) 10px;
   background: var(--blue);
   color: #fff;
 }
@@ -38,34 +38,41 @@
   opacity: 1;
   background: #8f9bf0;
 }
-.ask-under {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px 48px;
+.ask-where {
+  max-width: 130ch;
   margin-top: 12px;
   font-size: 15px;
   line-height: 1.45;
 }
-.ask-under > :first-child {
-  max-width: 86ch;
-  min-height: 2.9em; /* so the page doesn't jump while typing */
-}
-.ask-under code {
+.ask-where code {
   padding: 1px 5px;
   border-radius: 3px;
   background: var(--blue-deep);
   overflow-wrap: anywhere;
 }
+/* The shortcuts hold the line open, so the page doesn't jump when the link to the details appears. */
+.ask-under {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  min-height: 44px;
+}
+.ask-under .sent {
+  flex: 1;
+  min-width: 0;
+}
 .ask-keys {
   flex: none;
+  margin-left: auto;
+  padding-top: 11px;
+  font-size: 14px;
   color: #dfe3ff;
 }
-kbd {
+.ask-keys kbd {
   padding: 1px 6px;
-  border: 1px solid currentcolor;
+  border: 1px solid #8f9bf0;
   border-radius: 3px;
   font: inherit;
-  font-size: 14px;
 }
 
 /* Ready-made questions */
@@ -389,6 +396,9 @@ kbd {
 @media (max-width: 900px) {
   .ask-box {
     padding: 16px var(--edge) 14px;
+  }
+  .ask-under {
+    min-height: 0;
   }
   .ask-work {
     grid-template-columns: minmax(0, 1fr);

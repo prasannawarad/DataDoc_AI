@@ -75,15 +75,15 @@ export function QueryInput() {
           {goesToAi ? (isBusy ? "Asking…" : "Ask Gemini") : "Run"}
         </button>
       </form>
+      <p id="where-it-goes" className="ask-where" role="status">
+        <WhereItGoes mode={mode} secondTable={secondTable} />
+      </p>
       <div className="ask-under">
-        <p id="where-it-goes" role="status">
-          <WhereItGoes mode={mode} secondTable={secondTable} />
-        </p>
+        {goesToAi && <WhatIsSent getPayload={() => questionPayload(nlQuery.trim())} />}
         <p className="ask-keys">
           <kbd>/</kbd> to type here, <kbd>Enter</kbd> to run, <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line
         </p>
       </div>
-      {goesToAi && <WhatIsSent getPayload={() => questionPayload(nlQuery.trim())} />}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { asFigures, chartPlace, whyNothing } from "../../lib/answerView.js";
 import { readable } from "../../lib/chart.js";
 import { count } from "../../lib/issueText.js";
-import { formatNumber, showValue } from "../../lib/values.js";
+import { formatShort, showValue } from "../../lib/values.js";
 import { Chart } from "../common/Chart.jsx";
 import { MarkedTable } from "../common/MarkedTable.jsx";
 import { SqlBlock } from "../common/SqlBlock.jsx";
@@ -18,7 +18,7 @@ function Figures({ figures, sourceColumns }) {
         <div key={column}>
           <dt>{readable(column)}</dt>
           <dd title={value === null ? undefined : String(value)}>
-            {value === null ? <span className="figures-none">nothing to count</span> : typeof value === "number" ? formatNumber(value, sourceColumns[column] ?? column) : showValue(value)}
+            {value === null ? <span className="figures-none">nothing to count</span> : typeof value === "number" ? formatShort(value, sourceColumns[column] ?? column) : showValue(value)}
           </dd>
         </div>
       ))}

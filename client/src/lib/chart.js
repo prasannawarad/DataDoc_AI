@@ -1,5 +1,5 @@
 /** Turns a query result into Plotly input, in the app's own look. Pure functions. */
-import { formatNumber, isMissing, isYearName, showValue, toDate, toNumber } from "./values.js";
+import { formatShort, isMissing, isYearName, showValue, toDate, toNumber } from "./values.js";
 import { PIE_COLORS, THEME } from "../styles/theme.js";
 
 export const CHART_TYPES = ["bar", "line", "scatter", "pie"];
@@ -42,7 +42,7 @@ export function buildChart(result, type, { x_column, y_column }, { width = 700, 
   const rows = kind === "bar" ? result.rows.slice(0, maxBars) : result.rows;
   const names = rows.map((r) => nameOf(r[x_column]));
   const y = rows.map((r) => toNumber(r[y_column]));
-  const values = y.map((v) => (v === null ? "no value" : formatNumber(v, source(y_column))));
+  const values = y.map((v) => (v === null ? "no value" : formatShort(v, source(y_column))));
   const hover = names.map((name, i) => `${escape(cut(name, MAX_HOVER))}<br><b>${values[i]}</b>`);
   const settings = { responsive: true, displayModeBar: false };
 
@@ -103,13 +103,17 @@ export function buildChart(result, type, { x_column, y_column }, { width = 700, 
     xaxis = { tickvals: shown, ticktext: shown.map((i) => escape(cut(names[i], isNarrow ? 10 : 16))), tickangle: 0 };
   }
   const isLine = kind === "line";
+  // From zero, so a small change doesn't look like a big one, unless that would flatten the line.
+  const numbers = y.filter((v) => v !== null);
+  const low = Math.min(...numbers);
+  const startsAtZero = low >= 0 && low < Math.max(...numbers) * 0.6;
   return [
     [{
       ...common, type: "scatter", x, y, mode: isLine ? "lines+markers" : "markers", cliponaxis: false,
       line: { color: THEME.blue, width: 3 },
       marker: { color: THEME.blue, size: isLine ? 7 : 9, opacity: isLine ? 1 : 0.6 },
     }],
-    { ...layout, xaxis: { ...axis, ...xaxis, showgrid: !isLine, title: isLine ? undefined : title(x_column) }, yaxis: { ...axis, nticks: 5, title: isLine ? undefined : title(y_column) } },
+    { ...layout, xaxis: { ...axis, ...xaxis, showgrid: !isLine, title: isLine ? undefined : title(x_column) }, yaxis: { ...axis, nticks: 5, separatethousands: true, rangemode: startsAtZero ? "tozero" : "normal", title: isLine ? undefined : title(y_column) } },
     settings,
   ];
 }
