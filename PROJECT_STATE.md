@@ -23,6 +23,7 @@ DataDoc_AI/
 │       │   ├── useCsvParser.js    # Upload/drop → buildDataset()
 │       │   ├── useSecondTable.js  # Optional second CSV + join suggestions
 │       │   ├── useGemini.js       # ONLY Gemini entrypoint (proxy-only)
+│       │   ├── useMedia.js        # Whether a media query matches
 │       │   └── useQueryEngine.js  # runSql (no AI), NL → SQL, history
 │       ├── lib/
 │       │   ├── values.js          # Missing / number / date rules shared by everything below
