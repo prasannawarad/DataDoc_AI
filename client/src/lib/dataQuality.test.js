@@ -85,5 +85,13 @@ describe("runQualityChecks", () => {
       expect(run(issue.viewSql).length, issue.viewSql).toBeGreaterThan(0);
     }
   });
+  it("a column of names costs nothing and is no problem", () => {
+    const [info] = report.issues.filter((i) => i.issue === "high_cardinality");
+    expect(info.severity).toBe("info");
+    expect(report.issues.at(-1)).toBe(info);
+    expect(report.summary).toMatchObject({ total: report.issues.length - 1, info: 1 });
+    const { high, medium, low } = report.summary;
+    expect(report.score).toBe(Math.max(0, 100 - high * 15 - medium * 7 - low * 3));
+  });
   it("handles an empty table", () => expect(runQualityChecks([], [], {}).score).toBe(100));
 });

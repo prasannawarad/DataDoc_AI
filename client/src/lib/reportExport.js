@@ -22,7 +22,7 @@ export function generateMarkdownReport({ fileName, rowCount, columns, columnType
     `${rows(rowCount)}, ${columns.length} columns. Quality score ${score} of 100: ${summary.high} high, ${summary.medium} medium and ${summary.low} low issues.`,
     "",
     ...section("Columns", columns.map((c) => `- ${plain(c)}: ${columnTypes[c]}`), "None."),
-    ...section("Data quality", issues.map((i) => `- **${i.severity}**: ${plain(i.description)}`), "No problems found."),
+    ...section("Data quality", issues.map((i) => `- **${i.severity === "info" ? "good to know" : i.severity}**: ${plain(i.description)}`), "No problems found."),
     ...section(
       "Queries",
       queryHistory.flatMap((q) => [`### ${plain(q.question)}`, "", rows(q.result.rows.length), "", codeBlock(q.sql), ""]),

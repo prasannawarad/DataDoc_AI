@@ -13,7 +13,7 @@ describe("suggestJoinKeys", () => {
     const right = buildDataset(getSampleCustomersCsv(), "customers.csv", "customers");
     const [best, ...rest] = suggestJoinKeys(left, right);
     expect(rest).toEqual([]);
-    expect(best).toMatchObject({ leftColumn: "customer_id", rightColumn: "customer_id", overlapPct: 98.5, joinedRows: 201, cardinality: "many-to-one", warning: null });
+    expect(best).toMatchObject({ leftColumn: "customer_id", rightColumn: "customer_id", matchedRows: 201, overlapPct: 98.5, joinedRows: 201, cardinality: "many-to-one", warning: null });
     expect(runJoin(left, right, best.sql)).toHaveLength(best.joinedRows);
   });
   it("warns when the key repeats, and predicts the row count", () => {

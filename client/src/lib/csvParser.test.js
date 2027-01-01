@@ -25,7 +25,7 @@ describe("parseCSV", () => {
     expect(parseCSV("a,b\r1\r2,3").rows).toEqual([{ a: "1", b: "" }, { a: "2", b: "3" }]);
   });
   it("explains bad files", () => {
-    expect(() => parseCSV("a,b\n")).toThrow(/at least a header/);
+    expect(() => parseCSV("a,b\n")).toThrow(/a row of column names/);
     expect(() => parseCSV('a,b\n1,2\n3,"oops\n4,5')).toThrow(/line 3/);
   });
 });

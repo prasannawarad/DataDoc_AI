@@ -13,8 +13,8 @@ const CELL_CHARS = 80;
 const MAX_ISSUES = 20;
 
 export const SENDS = {
-  query: `your question, plus column names and up to ${SAMPLES} example values per column (the first ${MAX_COLUMNS} columns of a wide table)`,
-  insights: `the names of up to ${MAX_COLUMNS} columns with up to ${SAMPLES} example values each, the first ${ROWS} rows (cells cut to ${CELL_CHARS} characters) and the quality results`,
+  query: `your question, the number of rows and columns, and for the first ${MAX_COLUMNS} columns the name, type, number of different values and up to ${SAMPLES} examples`,
+  insights: `the number of rows and columns; for the first ${MAX_COLUMNS} columns the name, type, number of different values and up to ${SAMPLES} examples; the first ${ROWS} rows (cells cut to ${CELL_CHARS} characters); and the grade and the problems found, which can quote a few cells`,
 };
 
 function describeTable({ name, rows, columns, columnTypes }) {
@@ -29,6 +29,12 @@ function describeTable({ name, rows, columns, columnTypes }) {
     }),
   };
 }
+
+/** The problems a summary may mention: not those in the columns it leaves out. */
+export const sendableIssues = (issues, columns) => {
+  const sent = new Set(columns.slice(0, MAX_COLUMNS));
+  return issues.filter(({ column }) => column === "*" || sent.has(column));
+};
 
 export const queryPayload = (question, tables) => ({ question, tables: tables.map(describeTable) });
 

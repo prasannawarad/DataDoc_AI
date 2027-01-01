@@ -1,0 +1,408 @@
+/* The Problems page */
+.pb {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 392px minmax(0, 1fr);
+}
+
+/* The margin of the page, with its red rule. The list can be long, so it scrolls beside the opened problem. */
+.pb-margin {
+  position: sticky;
+  top: var(--bar);
+  align-self: start;
+  height: calc(100vh - var(--bar));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px 0 32px var(--edge);
+  /* A shade at the foot while there is more below: the white part scrolls with the list and covers it at the end. */
+  background:
+    linear-gradient(#fff0, #fff 60%) bottom / 100% 64px no-repeat local,
+    linear-gradient(#fff0, rgba(23, 21, 46, 0.2)) bottom / 100% 28px no-repeat;
+}
+.pb-work {
+  min-width: 0;
+  border-left: 2px solid var(--red);
+  padding-bottom: 48px;
+}
+.pb-score {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: 4px 22px 14px 8px;
+}
+.pb-score > div {
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.pb-score h2 {
+  margin-bottom: 4px;
+  font-size: 22px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.pb-counted {
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.pb-counted summary {
+  display: inline-block;
+  padding: 8px 0 4px;
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pb-counted span {
+  display: block;
+}
+.pb-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.pb-filter button {
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--control-line);
+  font-weight: 600;
+  font-size: 15px;
+}
+@media (hover: hover) {
+  .pb-filter button:hover {
+    background: var(--head);
+  }
+}
+.pb-filter button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: none;
+}
+.pb-list button {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 11px 18px 11px 8px;
+  border-top: 1px solid var(--grid);
+  font-weight: 600;
+  line-height: 1.2;
+}
+@media (hover: hover) {
+  .pb-list button:hover {
+    background: var(--head);
+  }
+}
+.pb-list button[aria-current] {
+  background: var(--marker);
+}
+.pb-list button:focus-visible {
+  outline-offset: -4px;
+}
+.pb-icon {
+  padding-left: 6px;
+}
+.pb-icon--info {
+  --ink-colour: var(--ink-2);
+}
+.pb-title {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.pb-list small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.pb-list [aria-current] small {
+  color: var(--ink);
+}
+
+/* The opened problem */
+.pb-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 16px 32px;
+  padding: 24px var(--edge) 18px;
+}
+.pb-step {
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.pb-reason {
+  max-width: 62ch;
+  margin-top: 10px;
+  font-size: 18px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.pb-notice {
+  margin: 0 var(--edge);
+}
+.pb-note {
+  padding: 12px var(--edge) 0;
+  font-size: 15px;
+}
+.pb-empty {
+  padding: 24px var(--edge);
+  border-top: 3px solid var(--blue);
+}
+.pb-cleaned {
+  animation: pb-close-up 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes pb-close-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.pb-after {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 18px 32px;
+  padding: 14px var(--edge) 0;
+}
+.pb-after > .btn {
+  margin-top: 44px;
+}
+.pb-technical {
+  margin-top: 10px;
+  font-size: 15px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* Rows per spelling */
+.bars {
+  display: table;
+  width: 100%;
+  padding: 4px var(--edge) 22px;
+  font-variant-numeric: tabular-nums;
+}
+.bars > div {
+  display: table-row;
+}
+.bars-name,
+.bars-bar {
+  display: table-cell;
+  vertical-align: middle;
+  height: 34px;
+}
+.bars-name {
+  width: 1%;
+  max-width: 200px;
+  padding-right: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bars-bar {
+  font-weight: 700;
+}
+.bars-bar i {
+  display: inline-block;
+  width: calc(var(--share) * 80%);
+  min-width: 3px;
+  height: 24px;
+  margin-right: 10px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ink);
+  vertical-align: middle;
+}
+.bars-odd i {
+  background: var(--red);
+}
+.pb-cleaned .bars-bar i {
+  background: var(--blue);
+}
+
+/* No problems */
+.pb-perfect {
+  max-width: 860px;
+  padding: 56px var(--edge) 72px;
+  margin: 0 auto;
+}
+.pb-perfect .grade {
+  margin-left: 12px;
+}
+.pb-perfect h1 {
+  margin-top: 36px;
+  font-size: clamp(38px, 5vw, 72px);
+}
+.pb-perfect .actions {
+  margin: 26px 0 40px;
+}
+.pb-perfect h2 {
+  margin-top: 44px;
+}
+.pb-perfect .sheet-scroll {
+  border-left: 1px solid var(--grid);
+}
+.pb-perfect .sheet-foot {
+  padding: 4px 0;
+}
+.pb-notes li {
+  margin-top: 14px;
+  padding-top: 16px;
+  border-top: 2px solid var(--ink);
+}
+.pb-notes p {
+  max-width: 62ch;
+  margin-top: 8px;
+}
+.pb-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  column-gap: 32px;
+  margin-top: 14px;
+  border-top: 2px solid var(--ink);
+}
+.pb-checks li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--grid);
+}
+
+@media (max-width: 1180px) and (min-width: 901px) {
+  .pb {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+  .pb-score {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .pb-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pb-head .switch {
+    justify-self: start;
+  }
+}
+
+@media (max-width: 900px) {
+  .pb {
+    display: block;
+  }
+  .pb-margin {
+    position: static;
+    height: auto;
+    overflow: visible;
+    padding: 8px 0 0;
+    background: none;
+    border-bottom: 2px solid var(--red);
+  }
+  .pb-score {
+    gap: 17px;
+    padding: 0 var(--edge) 2px 23px;
+  }
+  .pb-score .grade {
+    padding: 8px 6px;
+    font-size: 19px;
+  }
+  /* One line: the count, and how the grade is counted one tap away. */
+  .pb-score > div {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 8px;
+  }
+  .pb-score h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+  .pb-counted {
+    font-size: 14px;
+  }
+  .pb-counted summary {
+    padding: 12px 0 13px;
+  }
+  .pb-counted[open] {
+    flex: 1 1 100%;
+    padding-bottom: 8px;
+  }
+  .pb-advice,
+  .pb-filter--few {
+    display: none;
+  }
+  .pb-filter {
+    padding: 0 var(--edge);
+    margin-bottom: 12px;
+  }
+  .pb-filter button {
+    min-height: 44px;
+  }
+  .pb-list {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 4px var(--edge) 10px;
+    scroll-snap-type: x proximity;
+    scroll-padding-left: var(--edge);
+  }
+  .pb-list li {
+    flex: none;
+    max-width: 270px;
+    scroll-snap-align: start;
+  }
+  .pb-list button {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px;
+    min-height: 44px;
+    padding: 0 12px 0 15px;
+    border: 1px solid var(--grid);
+    border-radius: 5px;
+  }
+  .pb-icon {
+    padding-left: 0;
+  }
+  .pb-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pb-list small {
+    display: none; /* The opened problem says it. */
+  }
+  .pb-work {
+    border-left: 0;
+    padding-bottom: 36px;
+  }
+  .pb-head,
+  .pb-after {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pb-head {
+    gap: 12px;
+    padding: 12px var(--edge) 10px;
+  }
+  .pb-head h1 {
+    font-size: 27px;
+  }
+  .pb-step {
+    margin-bottom: 4px;
+    font-size: 14px;
+  }
+  .pb-reason {
+    margin-top: 7px;
+    font-size: 16px;
+    line-height: 1.3;
+  }
+  .pb-after > .btn {
+    width: 100%;
+    margin-top: 0;
+  }
+  .pb-perfect {
+    padding: 36px var(--edge) 48px;
+  }
+}

@@ -18,7 +18,10 @@ export function useQueryEngine({
   const [queryHistory, setQueryHistory] = useState([]);
   const [activeQueryIdx, setActiveQueryIdx] = useState(null);
   const [queryLoading, setQueryLoading] = useState(false);
-  const session = useRef(0); // Goes up on every new file, so late AI answers are dropped.
+  const [askedQuestion, setAskedQuestion] = useState(""); // What the AI is working on. The box may hold something newer.
+  const [failedSql, setFailedSql] = useState(null); // { sql, message } of the last SQL that didn't run.
+  const draft = useRef(""); // What a suggested question pushed out of the box. It comes back after the answer.
+  const request = useRef(null); // { question, controller } of the AI request in flight. An aborted one never answers.
 
   /** Throws if the SQL is wrong; otherwise adds the result to the history and returns the entry. */
   const execute = useCallback(
@@ -42,15 +45,32 @@ export function useQueryEngine({
         return execute(sql, details);
       } catch (err) {
         setError(err.message);
+        setFailedSql({ sql, message: err.message });
         return null;
       }
     },
     [csvData, execute, setError, setAiError]
   );
 
-  const submitQuery = useCallback(async () => {
-    const question = nlQuery.trim();
-    if (!question || !csvData || queryLoading) return;
+  /** What a question sends to the AI. The Ask page can show it. */
+  const questionPayload = useCallback(
+    (question) => queryPayload(question, [{ name: "data", rows: csvData, columns, columnTypes }, secondTable].filter(Boolean)),
+    [csvData, columns, columnTypes, secondTable]
+  );
+
+  const dropRequest = useCallback(() => {
+    request.current?.controller.abort();
+    request.current = null;
+    setQueryLoading(false);
+  }, []);
+
+  /**
+   * Runs the text in the box, or the text given. It stays in the box until there is an answer. SQL runs even while the
+   * AI works; a new question takes the place of the one it was working on.
+   */
+  const submitQuery = useCallback(async (text = nlQuery) => {
+    const question = text.trim();
+    if (!question || !csvData) return;
 
     // SQL typed in the question box doesn't need the AI.
     if (looksLikeSql(question, ["data", ...(secondTable ? [secondTable.name] : [])])) {
@@ -58,38 +78,63 @@ export function useQueryEngine({
       return;
     }
 
-    const startedIn = session.current;
+    if (request.current?.question === question) return;
+    const inBox = nlQuery.trim();
+    if (inBox === question) {
+      if (question !== askedQuestion) draft.current = "";
+    } else if (inBox !== askedQuestion || !draft.current) draft.current = nlQuery; // A second suggestion keeps the first draft.
+    dropRequest();
+    const controller = new AbortController();
+    const { signal } = controller;
+    request.current = { question, controller };
+    const clearBox = () => {
+      const before = draft.current;
+      draft.current = "";
+      setNlQuery((now) => (now.trim() === question ? before : now)); // Keep what was typed meanwhile.
+    };
+    setAskedQuestion(question);
     setQueryLoading(true);
     setError("");
     setAiError("");
     try {
-      const parsed = await callGeminiJson(queryPayload(question, [{ name: "data", rows: csvData, columns, columnTypes }, secondTable].filter(Boolean)));
-      if (session.current !== startedIn) return;
+      const parsed = await callGeminiJson(questionPayload(question), signal);
+      if (signal.aborted) return;
       if (!parsed || typeof parsed.sql !== "string" || !parsed.sql.trim()) {
         throw new Error("There was no SQL in it.");
       }
-      execute(parsed.sql, {
-        question,
-        explanation: parsed.explanation,
-        chart_type: parsed.chart_type,
-        chart_config: parsed.chart_config,
-      });
-      setNlQuery("");
+      try {
+        execute(parsed.sql, {
+          question,
+          explanation: parsed.explanation,
+          chart_type: parsed.chart_type,
+          chart_config: parsed.chart_config,
+          byAi: true,
+        });
+        clearBox();
+      } catch (err) {
+        // The SQL is there, so it can be corrected like your own.
+        setError(err.message);
+        setFailedSql({ sql: parsed.sql, message: err.message, byAi: true });
+      }
     } catch (err) {
-      if (session.current !== startedIn) return;
+      if (signal.aborted) return;
       setAiError(err instanceof AiError ? err.message : `The AI's answer didn't work. ${err.message}`);
     } finally {
-      if (session.current === startedIn) setQueryLoading(false);
+      if (!signal.aborted) {
+        request.current = null;
+        setQueryLoading(false);
+      }
     }
-  }, [nlQuery, csvData, queryLoading, columns, columnTypes, secondTable, callGeminiJson, setError, setAiError, execute, runSql]);
+  }, [nlQuery, askedQuestion, csvData, secondTable, questionPayload, callGeminiJson, setError, setAiError, execute, runSql, dropRequest]);
 
   const resetQuerySession = useCallback(() => {
-    session.current++;
+    dropRequest();
+    draft.current = "";
+    setFailedSql(null);
     setQueryHistory([]);
     setActiveQueryIdx(null);
     setNlQuery("");
-    setQueryLoading(false);
-  }, []);
+  }, [dropRequest]);
 
   return {
     nlQuery,
@@ -99,6 +144,10 @@ export function useQueryEngine({
     activeQueryIdx,
     setActiveQueryIdx,
     queryLoading,
+    askedQuestion,
+    stopWaiting: dropRequest, // The question stays in the box.
+    questionPayload,
+    failedSql,
     submitQuery,
     runSql,
     resetQuerySession,

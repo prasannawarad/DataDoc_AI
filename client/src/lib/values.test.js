@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { showValue } from "./values.js";
+import { formatShort, showValue } from "./values.js";
 
 it("makes spaces at the ends of a value visible", () => {
   expect([" a b ", "West", 3].map(showValue)).toEqual(["␣a b␣", "West", "3"]);
@@ -25,4 +25,9 @@ it("shows numbers without losing or inventing meaning", () => {
 it("knows ID names in any case", () => {
   for (const name of ["ID", "Customer ID", "customerId", "SKU", "Postal Code", "ZIP", "zip_code", "order_id", "Phone"]) expect(isIdName(name), name).toBe(true);
   for (const name of ["paid", "valid", "Amount", "Width", "grid", "encoded"]) expect(isIdName(name), name).toBe(false);
+});
+
+it("formatShort keeps two decimals, and small numbers readable", () => {
+  expect([312.4902, 1234.5, -2.005, 0.00123456, 5].map((n) => formatShort(n))).toEqual(["312.49", "1,234.5", "-2", "0.00123456", "5"]);
+  expect(formatShort(2024, "year")).toBe("2024");
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildPrompt } from "../../../server/src/prompts.js";
-import { insightsPayload, queryPayload } from "./aiPayload.js";
+import { insightsPayload, queryPayload, sendableIssues } from "./aiPayload.js";
 import { buildDataset } from "./dataset.js";
 import { AGGREGATES, FUNCTIONS } from "./sqlParser.js";
 
@@ -22,6 +22,18 @@ describe("what is sent to the AI", () => {
     expect(payload.sampleRows[0][1]).toHaveLength(80);
     expect(payload.quality.issues).toHaveLength(20);
     expect(JSON.stringify(payload)).not.toMatch(/row5|SECRET/);
+  });
+  it("a summary quotes no more than 80 characters of a cell, and no problem from a column it leaves out", () => {
+    const names = Array.from({ length: 70 }, (_, i) => `c${i}`);
+    const line = (i) => names.map((_, c) => (c === 3 && i === 20 ? "z".repeat(500) : c === 65 && i === 5 ? "" : i)).join(",");
+    const wide = buildDataset([names.join(","), ...Array.from({ length: 30 }, (_, i) => line(i))].join("\n"), "w.csv");
+    const rankedIssues = sendableIssues(wide.qualityReport.issues, wide.columns);
+    const sent = JSON.stringify(insightsPayload(wide, { score: 50, rankedIssues }));
+    expect(sent).toMatch(/Type mismatch in .{0,4}"c3/);
+    expect(sent).toContain("z".repeat(80));
+    expect(sent).not.toContain("z".repeat(81));
+    expect(wide.qualityReport.issues.some((i) => i.column === "c65")).toBe(true);
+    expect(sent).not.toContain("c65");
   });
   it("fits the server's prompt, which names every function the SQL engine has", () => {
     const alone = buildPrompt("query", queryPayload("How many?", [data]));

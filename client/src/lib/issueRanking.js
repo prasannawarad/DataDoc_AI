@@ -10,7 +10,7 @@
 
 import { isReserved, tokenize } from "./sqlParser.js";
 
-const SEV_WEIGHT = { high: 3, medium: 2, low: 1 };
+const SEV_WEIGHT = { high: 3, medium: 2, low: 1, info: 0 };
 
 export function extractColumnsFromSql(sql) {
   if (!sql) return [];

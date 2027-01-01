@@ -36,7 +36,7 @@ export function readCsvText(buffer) {
 
 /** options.delimiter overrules the one the parser would choose. */
 export function buildDataset(text, fileName, tableName = "data", readNotes = [], options = {}) {
-  const { columns, rows, delimiter, alsoFits, ...shape } = parseCSV(text, options.delimiter);
+  const { columns, rows, rowLines, delimiter, alsoFits, ...shape } = parseCSV(text, options.delimiter);
   const nameOf = (mark) => DELIMITER_NAMES[mark] ?? `"${mark}"`;
   const notes = [...readNotes];
   if (delimiter !== ",") notes.push(`Cells are separated by ${nameOf(delimiter)}, not commas.`);
@@ -46,16 +46,21 @@ export function buildDataset(text, fileName, tableName = "data", readNotes = [],
 
   const columnTypes = inferColumnTypes(rows, columns);
   for (const { column } of mixedDates) columnTypes[column] = "string"; // Half of its dates would be read wrongly.
-  const columnProfile = profileColumns(rows, columns, columnTypes, dateOrders);
+  const columnProfile = profileColumns(rows, columns, columnTypes, dateOrders).map((profile, j) => ({
+    ...profile,
+    // How many of its blanks are in rows that stop before this column. A column of extra cells is blank in nearly every row.
+    endedEarlyCount: shape.extraColumns.includes(profile.column) ? 0 : shape.shortWidths.filter((width) => width <= j).length,
+  }));
   return {
     name: tableName,
     fileName,
     delimiter,
     notes, // How the file was read, whenever that involved a choice.
     rows,
+    rowLines, // The line of the file each row starts on.
     columns,
     columnTypes,
-    qualityReport: runQualityChecks(rows, columns, columnTypes, { ...shape, mixedDates }),
+    qualityReport: runQualityChecks(rows, columns, columnTypes, { ...shape, rowLines, mixedDates }),
     columnProfile,
   };
 }

@@ -70,6 +70,9 @@ export function formatNumber(n, column = "") {
   return n.toLocaleString("en-US", { ...digits, useGrouping: !isIdName(column) && !isYearName(column) });
 }
 
+/** The same for big figures and chart labels: two decimals are enough there. */
+export const formatShort = (n, column = "") => formatNumber(Math.abs(n) >= 1 ? Math.round(n * 100) / 100 : n, column);
+
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const MONTH = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
 const TIME = "(?:[T ,]+(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.\\d+)?)?\\s*(AM|PM)?\\s*(Z|[+-]\\d{2}:?\\d{2})?)?";
@@ -125,6 +128,9 @@ function zoneOffset(zone) {
 }
 
 const SPLIT_DATE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?=$|[T ,])/;
+
+/** The cells findDateOrder() looks at: 31/12/2024, 12.31.24 and the like. */
+export const isSplitDate = (v) => SPLIT_DATE.test(String(v).trim());
 
 /**
  * Whether a column writes 31/12/2024 or 12/31/2024. One cell can't tell, so this looks at them all.
@@ -200,3 +206,6 @@ export function rowKey(values) {
 export function showValue(v) {
   return String(v).replace(/^\s+|\s+$/g, (spaces) => "␣".repeat(spaces.length));
 }
+
+/** The file's column a result column comes from (see executeQuery()), or its own name. A column can be called "constructor". */
+export const sourceOf = (sourceColumns, column) => (Object.hasOwn(sourceColumns, column) ? sourceColumns[column] : column);

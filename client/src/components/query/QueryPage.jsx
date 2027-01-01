@@ -1,106 +1,129 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ROUTES } from "../../constants.js";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
-import { QueryInput } from "./QueryInput.jsx";
+import { quoteIdent } from "../../lib/sqlParser.js";
+import { NextStep } from "../common/NextStep.jsx";
+import { PenLoader } from "../common/PenLoader.jsx";
+import { Answer } from "./Answer.jsx";
 import { QueryHistory } from "./QueryHistory.jsx";
-import { ChartRenderer } from "./ChartRenderer.jsx";
-import { ResultsTable } from "./ResultsTable.jsx";
-import { RefinementChips } from "./RefinementChips.jsx";
-import { TourPanel } from "./TourPanel.jsx";
-import { AiNotice } from "../common/AiNotice.jsx";
-import { LoadingDots } from "../common/LoadingDots.jsx";
+import { QueryInput } from "./QueryInput.jsx";
+import { QuestionStrip } from "./QuestionStrip.jsx";
+import { AiTrouble, SqlTrouble } from "./Troubles.jsx";
+import "../../styles/ask.css";
+
+const SLOW_AFTER = 8000;
+const MAX_COLUMNS = 24;
+
+function Waiting() {
+  const { askedQuestion, stopWaiting, queryInputRef } = useDataDoc();
+  const [isSlow, setIsSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setIsSlow(true), SLOW_AFTER);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className="ask-waiting">
+      <PenLoader />
+      <div role="status">
+        <p>
+          <strong>Gemini is writing the SQL for “{askedQuestion}”</strong>
+        </p>
+        {isSlow && <p>Still going. When Gemini is busy, this can take up to a minute.</p>}
+      </div>
+      <button
+        type="button"
+        className="link"
+        onClick={() => {
+          stopWaiting();
+          queryInputRef.current?.focus(); // The question is still there.
+        }}
+      >
+        Stop waiting
+      </button>
+    </div>
+  );
+}
+
+/** Nothing asked yet: the names to use in a question. A click puts one in the box. */
+function NothingYet() {
+  const { columns, nlQuery, setNlQuery, queryInputRef } = useDataDoc();
+  const more = columns.length - MAX_COLUMNS;
+  return (
+    <div className="ask-empty">
+      <h2>Nothing asked yet</h2>
+      <p>Press one of the questions above, or write your own. These are the columns you can ask about. Press one to put its name in the box.</p>
+      <ul>
+        {columns.slice(0, MAX_COLUMNS).map((c) => (
+          <li key={c}>
+            <button
+              type="button"
+              title={c}
+              onClick={() => {
+                setNlQuery(`${nlQuery}${nlQuery && !/\s$/.test(nlQuery) ? " " : ""}${quoteIdent(c)} `);
+                queryInputRef.current?.focus();
+              }}
+            >
+              {c}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {more > 0 && <p>And {more} more, listed under Data.</p>}
+    </div>
+  );
+}
 
 export function QueryPage() {
-  const { queryHistory, activeQuery, queryLoading, aiError, isSample, tourOpen, setTourOpen, setNlQuery, queryInputRef } =
-    useDataDoc();
+  const { activeQuery, queryLoading, failedSql, setError, aiError, aiErrorPage } = useDataDoc();
+  const trouble = queryLoading ? "waiting" : failedSql ? failedSql.sql : aiErrorPage === "ask" ? aiError : "";
+  const [oldId, setOldId] = useState(null); // The answer that was there first, so it isn't read as the reply.
+  const shownId = useRef(activeQuery?.id); // From the last render: an answer that arrives together with the trouble is new.
+  useLayoutEffect(() => setOldId(trouble ? shownId.current : null), [trouble]);
+  useLayoutEffect(() => {
+    shownId.current = activeQuery?.id;
+  }, [activeQuery?.id]);
+  const hasFailedSql = useRef(false);
   const resultRef = useRef(null);
 
-  // A new result can land below the screen (small phones, long pages), so bring it into view.
+  // A new answer can land below the screen (small phones, long pages), so bring it into view.
   useEffect(() => {
     const top = resultRef.current?.getBoundingClientRect().top;
     if (top < 0 || top > window.innerHeight * 0.7) resultRef.current.scrollIntoView?.({ block: "start" });
   }, [activeQuery?.id]);
 
+  // The error belongs to this page's box, so it doesn't follow to the next page.
+  useEffect(() => {
+    hasFailedSql.current = Boolean(failedSql);
+  }, [failedSql]);
+  useEffect(
+    () => () => {
+      if (hasFailedSql.current) setError("");
+    },
+    [setError]
+  );
+
   return (
-    <div className="dd-page-animate">
-      <div className="dd-page-header">
-        <h1 className="dd-page-title">Query</h1>
-        <p className="dd-page-desc">Use SQL or plain English. Queries only read your data, never change it.</p>
-      </div>
-
-      <TourPanel />
+    <>
+      <h1 className="sr">Ask</h1>
       <QueryInput />
-
-      <AiNotice message={aiError}>
-        SQL still works: try <code>SELECT * FROM data LIMIT 10</code>
-        {isSample && !tourOpen ? (
-          <>
-            , or{" "}
-            <button type="button" className="dd-link-btn" onClick={() => setTourOpen(true)}>
-              open the guided tour
-            </button>
-            .
-          </>
-        ) : (
-          isSample ? ", or carry on with the guided tour above." : "."
-        )}
-      </AiNotice>
-
-      <div className="dd-query-layout">
-        <QueryHistory />
-
-        <div className="dd-results-panel">
-          {queryLoading && (
-            <div className="dd-card dd-loading-card" role="status">
-              <LoadingDots />
-              <p className="dd-loading-text">AI is writing the SQL...</p>
-            </div>
-          )}
-
-          {activeQuery && !queryLoading && (
-            <div className="dd-result-block" ref={resultRef} key={activeQuery.id}>
-              <div className="dd-card">
-                <div className="dd-sql-header">
-                  <div>
-                    <h2 className="dd-result-title">{activeQuery.question}</h2>
-                    <p className="dd-sql-explain">{activeQuery.explanation}</p>
-                  </div>
-                  <button
-                    type="button"
-                    className="dd-btn-quiet"
-                    onClick={() => {
-                      setNlQuery(activeQuery.sql);
-                      queryInputRef.current?.focus();
-                    }}
-                  >
-                    Edit SQL
-                  </button>
-                </div>
-                <pre className="dd-sql-block" tabIndex={0} aria-label="SQL">
-                  <code className="dd-sql-code">{activeQuery.sql}</code>
-                </pre>
-              </div>
-
-              {activeQuery.chart_type !== "table" && (
-                <ChartRenderer
-                  data={activeQuery.result}
-                  chartType={activeQuery.chart_type}
-                  config={activeQuery.chart_config}
-                />
-              )}
-
-              <ResultsTable {...activeQuery.result} />
-              <RefinementChips />
-            </div>
-          )}
-
-          {queryHistory.length === 0 && !queryLoading && (
-            <div className="dd-card dd-empty-query">
-              <h2 className="dd-empty-title">No queries yet</h2>
-              <p className="dd-empty-desc">Results show up here, and every query you run is kept in the history.</p>
-            </div>
-          )}
+      <QuestionStrip />
+      <SqlTrouble />
+      <AiTrouble />
+      {queryLoading && <Waiting />}
+      {activeQuery ? (
+        <div className="ask-work">
+          <article className="ask-answer" ref={resultRef} key={activeQuery.id} aria-labelledby="answer-title">
+            {activeQuery.id === oldId && <p className="ask-old">Your last answer</p>}
+            <Answer entry={activeQuery} />
+            <NextStep to={ROUTES.INSIGHTS} label="See the summary">
+              Done asking? The summary puts the grade, the problems and your questions in one report.
+            </NextStep>
+          </article>
+          <QueryHistory />
         </div>
-      </div>
-    </div>
+      ) : (
+        !queryLoading && <NothingYet />
+      )}
+    </>
   );
 }

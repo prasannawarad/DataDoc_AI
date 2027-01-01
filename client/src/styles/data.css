@@ -1,0 +1,310 @@
+/* The Data page */
+.data-head {
+  padding: 24px var(--edge) 18px;
+}
+.data-head p {
+  max-width: 70ch;
+  margin-top: 10px;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.data-rest {
+  padding: 0 var(--edge) 56px;
+}
+.data-section {
+  margin-top: 52px;
+}
+.data-section > h2 {
+  margin-bottom: 16px;
+  font-size: clamp(27px, 2.5vw, 36px);
+}
+
+/* Columns: one cell each, with a letter on top like the sheet */
+.data-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 1px;
+  padding: 1px; /* Room for the lines around the cells. */
+  font-variant-numeric: tabular-nums;
+}
+.data-columns > li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 18px 16px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--grid);
+  overflow-wrap: anywhere;
+}
+.data-letter {
+  margin: 0 -18px 16px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--grid);
+  background: var(--head);
+  font-size: 14px;
+  text-align: center;
+  color: var(--ink-2);
+}
+.data-hot .data-letter {
+  background: var(--marker);
+  color: var(--ink);
+}
+.data-columns h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 23px;
+  line-height: 1.15;
+}
+.data-role {
+  margin-top: 5px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+.data-role b {
+  color: var(--ink);
+}
+.data-holds {
+  flex: 1;
+  margin: 16px 0 12px;
+  font-size: 15px;
+}
+.data-spread {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 76px;
+  border-bottom: 2px solid var(--ink);
+}
+.data-spread i {
+  flex: 1;
+  height: calc(var(--share) * 100%);
+  background: var(--ink);
+}
+.data-spread .data-odd {
+  background: var(--red);
+}
+.data-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+  font-weight: 700;
+}
+.data-names {
+  display: grid;
+  gap: 3px;
+}
+/* The bar lies behind the name. */
+.data-names li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 8px;
+  background: linear-gradient(#dfe3f7, #dfe3f7) left / calc(var(--share) * 100%) 100% no-repeat;
+}
+.data-names span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.data-names .data-others {
+  background-image: none;
+  color: var(--ink-2);
+}
+.data-example {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 17px;
+}
+.data-facts {
+  padding-top: 10px;
+  border-top: 1px solid var(--grid);
+  font-size: 15px;
+}
+.data-issue {
+  margin-top: 8px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--red);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.data-issue--info {
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .data-issue:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* Averages */
+.data-choose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 23px;
+  font-weight: 700;
+}
+.data-choose label {
+  max-width: 100%;
+}
+.data-choose .select {
+  margin-left: 4px;
+  font-size: 18px;
+}
+.data-warning {
+  max-width: 78ch;
+  margin-bottom: 16px;
+}
+.data-warning .link {
+  min-height: 0;
+  color: var(--red);
+}
+.data-averages {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 24px 64px;
+  margin-top: 72px;
+}
+.data-averages h2 {
+  margin-bottom: 22px;
+  font-size: clamp(27px, 2.5vw, 36px);
+}
+.data-under {
+  font-size: 16px;
+}
+
+/* Second file: a yellow band over the whole width, as on the first page */
+.data-more {
+  margin: 72px calc(-1 * var(--edge)) 0;
+  padding: 44px var(--edge) 48px;
+  background: var(--marker);
+}
+/* Two cells of a sheet, joined in the middle */
+.data-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+}
+.data-pair p {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 14px 18px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.data-pair strong {
+  display: block;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+.data-add,
+.data-second,
+.data-joins li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 40px;
+}
+.data-add {
+  font-size: 19px;
+}
+.data-second {
+  margin-top: 16px;
+}
+.data-add p,
+.data-second p {
+  flex: 1 1 300px;
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+}
+.data-reading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.data-section > .split-by {
+  margin-top: 12px;
+}
+.data-joins {
+  margin-top: 18px;
+  padding: 0 22px;
+  background: #fff;
+}
+.data-joins li {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--grid);
+}
+.data-joins li:last-child {
+  border-bottom: 0;
+}
+.data-joins li > div {
+  flex: 1 1 300px;
+  max-width: 860px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.data-joins h3 {
+  font-size: 22px;
+}
+.data-match {
+  height: 12px;
+  margin: 12px 0;
+  background: repeating-linear-gradient(135deg, #fff 0 4px, var(--red) 4px 6px);
+}
+.data-match span {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+  border-right: 2px solid #fff;
+}
+.data-join-warning {
+  margin-top: 8px;
+  padding-left: 12px;
+  border-left: 4px solid var(--red);
+  font-weight: 600;
+}
+.data-technical {
+  margin-top: 8px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.data-no-join {
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .data-head {
+    padding: 18px var(--edge) 14px;
+  }
+  .data-section {
+    margin-top: 40px;
+  }
+  .data-averages {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 48px;
+  }
+  .data-more {
+    margin-top: 48px;
+    padding-block: 32px;
+  }
+  .data-issue,
+  .data-warning .link {
+    display: block;
+    min-height: 44px;
+    margin: 0;
+  }
+  .data-joins .btn {
+    width: 100%;
+  }
+}

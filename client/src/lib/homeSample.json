@@ -1,0 +1,362 @@
+{
+ "fileName": "sample_retail_orders.csv",
+ "rowCount": 204,
+ "score": 59,
+ "problemCount": 7,
+ "columns": [
+  "order_id",
+  "order_date",
+  "customer_id",
+  "region",
+  "channel",
+  "category",
+  "product",
+  "quantity",
+  "Unit Price",
+  "revenue"
+ ],
+ "rows": [
+  {
+   "line": 7,
+   "cells": [
+    "ORD-1006",
+    "2024-01-10",
+    "C-132",
+    "west",
+    "Online",
+    "Travel",
+    "Backpack",
+    "1",
+    "64",
+    "64"
+   ],
+   "problem": "inconsistent_categories:region:2",
+   "note": "same place as West?",
+   "marks": {
+    "region": "caps"
+   }
+  },
+  {
+   "line": 11,
+   "cells": [
+    "ORD-1010",
+    "2024-01-17",
+    "C-118",
+    "South",
+    "Store",
+    "Sports",
+    "Yoga Mat",
+    "2",
+    "28",
+    "56"
+   ]
+  },
+  {
+   "line": 12,
+   "cells": [
+    "ORD-1010",
+    "2024-01-17",
+    "C-118",
+    "South",
+    "Store",
+    "Sports",
+    "Yoga Mat",
+    "2",
+    "28",
+    "56"
+   ],
+   "problem": "duplicates:*:3",
+   "note": "same as row 11",
+   "marks": {
+    "*": "strike"
+   }
+  },
+  {
+   "line": 15,
+   "cells": [
+    "ORD-1013",
+    "2024-01-22",
+    "C-118",
+    "",
+    "Store",
+    "Electronics",
+    "Headphones",
+    "3",
+    "149",
+    "447"
+   ],
+   "problem": "missing:region:6",
+   "note": "no region",
+   "marks": {
+    "region": "box"
+   }
+  },
+  {
+   "line": 57,
+   "cells": [
+    "ORD-1055",
+    "2024-04-08",
+    "C-102",
+    "East",
+    "Online",
+    "Home",
+    "Desk Lamp",
+    "two",
+    "24.5",
+    "73.5"
+   ],
+   "problem": "type_mismatch:quantity:5",
+   "note": "a word, not a number",
+   "marks": {
+    "quantity": "wavy"
+   }
+  },
+  {
+   "line": 80,
+   "cells": [
+    "ORD-1077",
+    "2024-05-18",
+    "C-120",
+    "West",
+    "Online",
+    "Home",
+    "Desk Lamp",
+    "5",
+    "24.5",
+    "122.5"
+   ]
+  },
+  {
+   "line": 81,
+   "cells": [
+    "ORD-1078",
+    "2024-05-20",
+    "C-138",
+    "West",
+    "Store",
+    "Travel",
+    "Backpack",
+    "1",
+    "6400",
+    "6400"
+   ],
+   "problem": "outlier:Unit Price:0",
+   "note": "other backpacks are 64",
+   "marks": {
+    "Unit Price": "circle",
+    "revenue": "circle"
+   }
+  },
+  {
+   "line": 82,
+   "cells": [
+    "ORD-1079",
+    "2024-05-22",
+    "C-103",
+    "West",
+    "Store",
+    "Sports",
+    "Running Shoes",
+    "3",
+    "95",
+    "285"
+   ]
+  },
+  {
+   "line": 150,
+   "cells": [
+    "ORD-1146",
+    "2024-09-21",
+    "C-106",
+    "North",
+    "Store",
+    "Electronics",
+    "Headphones",
+    "1",
+    "14900",
+    "14900"
+   ],
+   "problem": "outlier:Unit Price:0",
+   "note": "other headphones are 149",
+   "marks": {
+    "Unit Price": "circle",
+    "revenue": "circle"
+   }
+  },
+  {
+   "line": 151,
+   "cells": [
+    "ORD-1147",
+    "2024-09-23",
+    "C-112",
+    "West",
+    "Online",
+    "Home",
+    "Coffee Maker",
+    "4",
+    "79",
+    "316"
+   ]
+  }
+ ],
+ "problems": {
+  "outlier:Unit Price:0": {
+   "kind": "outlier",
+   "title": "2 values in Unit Price look far too high",
+   "reason": "6400 and 14900 stand out: a typical value is 79. These could be typos or real one-offs. Check before you leave them out.",
+   "fixNote": "The values far from the rest are left out. Check them first: an unusual value can be right. Your file isn't changed.",
+   "sql": "SELECT * FROM data WHERE TYPEOF(\"Unit Price\") <> 'number' OR \"Unit Price\" BETWEEN -3197.8438 AND 3551.3144",
+   "found": 2,
+   "left": 202
+  },
+  "inconsistent_categories:region:2": {
+   "kind": "inconsistent_categories",
+   "title": "Same region, different spelling",
+   "reason": "“West” and “west” count as different groups. Capitals and spaces at either end are enough to split them.",
+   "fixNote": "The same count once capitals and spaces are ignored. Your file isn't changed.",
+   "sql": "SELECT LOWER(TRIM(region)) AS region_clean, COUNT(*) AS row_count FROM data GROUP BY LOWER(TRIM(region)) ORDER BY COUNT(*) DESC",
+   "found": 204,
+   "left": null,
+   "before": [
+    {
+     "name": "East",
+     "count": 28
+    },
+    {
+     "name": "East␣",
+     "count": 2,
+     "odd": true
+    },
+    {
+     "name": "North",
+     "count": 47
+    },
+    {
+     "name": "South",
+     "count": 33
+    },
+    {
+     "name": "West",
+     "count": 86
+    },
+    {
+     "name": "west",
+     "count": 3,
+     "odd": true
+    }
+   ],
+   "after": [
+    {
+     "name": "West",
+     "count": 89
+    },
+    {
+     "name": "North",
+     "count": 47
+    },
+    {
+     "name": "South",
+     "count": 33
+    },
+    {
+     "name": "East",
+     "count": 30
+    }
+   ]
+  },
+  "duplicates:*:3": {
+   "kind": "duplicates",
+   "title": "4 rows repeat another row",
+   "reason": "Every cell is the same, so totals and counts would include them again.",
+   "fixNote": "Each repeated row is kept once. Your file isn't changed.",
+   "sql": "SELECT DISTINCT * FROM data",
+   "found": 4,
+   "left": 200
+  },
+  "type_mismatch:quantity:5": {
+   "kind": "type_mismatch",
+   "title": "3 values in quantity aren't numbers",
+   "reason": "The rest of the column is numbers. “two” and “N/A” can't be added up, so totals and averages skip them.",
+   "fixNote": "The rows with text in quantity are left out. Your file isn't changed.",
+   "sql": "SELECT * FROM data WHERE TYPEOF(quantity) <> 'text'",
+   "found": 3,
+   "left": 201
+  },
+  "missing:region:6": {
+   "kind": "missing",
+   "title": "5 blank cells in region",
+   "reason": "2.5% of rows have no value here. Count by region and they end up in a group with no name.",
+   "fixNote": "The rows where region is blank are left out. Your file isn't changed.",
+   "sql": "SELECT * FROM data WHERE region IS NOT NULL",
+   "found": 5,
+   "left": 199
+  }
+ },
+ "regions": {
+  "asWritten": {
+   "sql": "SELECT region, COUNT(*) AS orders, ROUND(AVG(revenue), 2) AS avg_order FROM data GROUP BY region ORDER BY avg_order DESC",
+   "rows": [
+    {
+     "name": "North",
+     "average": 540.27,
+     "orders": 47
+    },
+    {
+     "name": "west",
+     "average": 319.33,
+     "orders": 3
+    },
+    {
+     "name": "West",
+     "average": 272.53,
+     "orders": 86
+    },
+    {
+     "name": "East",
+     "average": 256.75,
+     "orders": 28
+    },
+    {
+     "name": null,
+     "average": 214.8,
+     "orders": 5
+    },
+    {
+     "name": "South",
+     "average": 167.03,
+     "orders": 33
+    },
+    {
+     "name": "East ",
+     "average": 92.5,
+     "orders": 2
+    }
+   ]
+  },
+  "cleaned": {
+   "sql": "SELECT UPPER(TRIM(region)) AS clean_region, COUNT(*) AS orders, ROUND(AVG(revenue), 2) AS avg_order FROM data WHERE region IS NOT NULL AND revenue < 1000 GROUP BY UPPER(TRIM(region)) HAVING COUNT(*) >= 10 ORDER BY avg_order DESC",
+   "rows": [
+    {
+     "name": "EAST",
+     "average": 245.8,
+     "orders": 30
+    },
+    {
+     "name": "NORTH",
+     "average": 228.1,
+     "orders": 46
+    },
+    {
+     "name": "WEST",
+     "average": 204.49,
+     "orders": 88
+    },
+    {
+     "name": "SOUTH",
+     "average": 167.03,
+     "orders": 33
+    }
+   ]
+  }
+ }
+}

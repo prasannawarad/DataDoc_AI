@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cleanInsights } from "./insightsAnswer.js";
+import { cleanInsights, isEmptyReport } from "./insightsAnswer.js";
 
 it("keeps a well-formed report", () => {
   const report = { summary: "ok", key_stats: [{ icon: "x", label: "Rows", value: "8" }], findings: ["a"], suggested_queries: ["b?"] };
@@ -19,4 +19,13 @@ it("matches advice to the issues by number", () => {
     { issue: b, explanation: "why", steps: ["do"] },
     { issue: a, explanation: "x", steps: [] },
   ]);
+});
+
+it("keeps text between < and >", () => {
+  expect(cleanInsights({ summary: "<strong>a</strong> < b and c > d" }).summary).toBe("a < b and c > d");
+});
+
+it("knows an answer with nothing in it", () => {
+  for (const answer of [{}, null, { findings: [5], summary: 1 }]) expect(isEmptyReport(cleanInsights(answer))).toBe(true);
+  expect(isEmptyReport(cleanInsights({ findings: ["a"] }))).toBe(false);
 });

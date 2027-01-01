@@ -98,7 +98,7 @@ Return ONLY valid JSON. Plain text in every string: no HTML, no markdown, no num
   "summary": "2-3 sentences on what the data holds and its main quality problems",
   "key_stats": [{ "icon": "📊", "label": "Rows", "value": "8" }],
   "findings": ["One sentence about the data"],
-  "suggested_queries": ["A question that one SQL query could answer"],
+  "suggested_queries": ["A question in plain English, never SQL, that one query could answer"],
   "issue_advice": [${adviceCount ? `one entry for each of issues 1 to ${adviceCount}: { "issue": 1, "explanation": "Why it matters", "steps": ["What to do first", "Then"] }` : ""}]
 }`;
 }

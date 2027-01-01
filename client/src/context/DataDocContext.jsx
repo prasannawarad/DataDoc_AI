@@ -18,20 +18,23 @@ import {
   SAMPLE_CUSTOMERS_FILE_NAME,
   SAMPLE_FILE_NAME,
 } from "../lib/sampleData.js";
-import { insightsPayload } from "../lib/aiPayload.js";
-import { cleanInsights } from "../lib/insightsAnswer.js";
+import { insightsPayload, sendableIssues } from "../lib/aiPayload.js";
+import { cleanInsights, isEmptyReport } from "../lib/insightsAnswer.js";
 import { rankIssues, getColumnsUsedInQueries } from "../lib/issueRanking.js";
 
 const DataDocContext = createContext(null);
 
 const NO_DATA = {
+  datasetId: 0, // Another number for every file opened, for pages that must start fresh.
   csvData: null, // rows[]
+  rowLines: [], // The line of the file each row starts on.
   columns: [],
   columnTypes: {},
   notes: [],
   fileName: "",
   file: null, // The File, to read again. The sample has none.
   delimiter: ",",
+  choseDelimiter: false, // The user picked it, so keep offering the choice.
   qualityReport: null,
   columnProfile: [],
   isSample: false,
@@ -53,13 +56,15 @@ export function DataDocProvider({ children }) {
   const columnTypes = context.columnTypes;
   const fileName = context.fileName;
   const qualityReport = context.qualityReport;
-  const { columnProfile, isSample, notes, file, delimiter } = context;
+  const { columnProfile, isSample, notes, file, delimiter, choseDelimiter, rowLines, datasetId } = context;
+  const [openIssueId, setOpenIssueId] = useState(null); // The problem shown on the Problems page.
 
   const [insights, setInsights] = useState(null);
   const [insightsLoading, setInsightsLoading] = useState(false);
 
   const [error, setError] = useState("");
   const [aiError, setAiError] = useState(""); // Kept apart from `error`: everything but the AI still works.
+  const [aiErrorPage, setAiErrorPage] = useState("ask"); // Which page asked: "ask" or "summary".
   const [tourOpen, setTourOpen] = useState(false);
 
   const queryInputRef = useRef(null);
@@ -78,6 +83,11 @@ export function DataDocProvider({ children }) {
   const { secondTable, readingSecond, addSecondTable, clearSecondTable, replaceSecondTable, joinSuggestions } =
     useSecondTable({ csvData, columns, setError });
 
+  const setAskAiError = useCallback((message) => {
+    setAiError(message);
+    setAiErrorPage("ask");
+  }, []);
+
   const {
     nlQuery,
     setNlQuery,
@@ -86,6 +96,10 @@ export function DataDocProvider({ children }) {
     activeQueryIdx,
     setActiveQueryIdx,
     queryLoading,
+    askedQuestion,
+    stopWaiting,
+    questionPayload,
+    failedSql,
     submitQuery,
     runSql,
     resetQuerySession,
@@ -96,7 +110,7 @@ export function DataDocProvider({ children }) {
     columnTypes,
     callGeminiJson,
     setError,
-    setAiError,
+    setAiError: setAskAiError,
   });
 
   /** Clears everything that belonged to the previous file. */
@@ -111,18 +125,22 @@ export function DataDocProvider({ children }) {
   const openDataset = useCallback(
     (dataset, { isSample = false } = {}) => {
       resetDataSession();
-      setContext({
+      setOpenIssueId(dataset.qualityReport.issues[0]?.id ?? null);
+      setContext((previous) => ({
+        datasetId: previous.datasetId + 1,
         csvData: dataset.rows,
+        rowLines: dataset.rowLines,
         columns: dataset.columns,
         columnTypes: dataset.columnTypes,
         notes: dataset.notes,
         fileName: dataset.fileName,
         file: dataset.file ?? null,
         delimiter: dataset.delimiter,
+        choseDelimiter: Boolean(dataset.choseDelimiter),
         qualityReport: dataset.qualityReport,
         columnProfile: dataset.columnProfile,
         isSample,
-      });
+      }));
     },
     [resetDataSession]
   );
@@ -148,6 +166,13 @@ export function DataDocProvider({ children }) {
     setTourOpen(true);
   }, [openDataset, restoreSampleCustomers, cancelRead]);
 
+  /** What the summary sends to the AI. The Summary page can show it. */
+  const summaryRequest = useCallback(() => {
+    const rankedIssues = rankIssues(sendableIssues(qualityReport.issues, columns), { columnsUsedInQueries: getColumnsUsedInQueries(queryHistory) });
+    const table = { name: "data", rows: csvData, columns, columnTypes };
+    return { rankedIssues, payload: insightsPayload(table, { score: qualityReport.score, rankedIssues }) };
+  }, [csvData, columns, columnTypes, qualityReport, queryHistory]);
+
   const generateInsights = useCallback(async () => {
     if (!csvData?.length || insightsRequest.current) return;
 
@@ -157,11 +182,14 @@ export function DataDocProvider({ children }) {
 
     setInsightsLoading(true);
     setAiError("");
+    setAiErrorPage("summary");
     try {
-      const rankedIssues = rankIssues(qualityReport.issues, { columnsUsedInQueries: getColumnsUsedInQueries(queryHistory) });
-      const table = { name: "data", rows: csvData, columns, columnTypes };
-      const answer = await callGeminiInsightsJson(insightsPayload(table, { score: qualityReport.score, rankedIssues }), signal);
-      if (!signal.aborted) setInsights(cleanInsights(answer, rankedIssues));
+      const { rankedIssues, payload } = summaryRequest();
+      const answer = await callGeminiInsightsJson(payload, signal);
+      if (signal.aborted) return;
+      const report = cleanInsights(answer, rankedIssues);
+      if (isEmptyReport(report)) throw new AiError("The AI sent back an empty answer. Try again.");
+      setInsights(report);
     } catch (err) {
       if (!signal.aborted) setAiError(err instanceof AiError ? err.message : `The AI's answer didn't work. ${err.message}`);
     } finally {
@@ -171,13 +199,7 @@ export function DataDocProvider({ children }) {
         setInsightsLoading(false);
       }
     }
-  }, [csvData, columns, columnTypes, qualityReport, callGeminiInsightsJson, queryHistory]);
-
-  const clearCsvAndGoUpload = useCallback(() => {
-    cancelRead();
-    setContext(NO_DATA);
-    resetDataSession();
-  }, [resetDataSession, cancelRead]);
+  }, [csvData, summaryRequest, callGeminiInsightsJson]);
 
   const activeQuery = useMemo(() => {
     if (activeQueryIdx === null || !queryHistory.length) return null;
@@ -190,21 +212,27 @@ export function DataDocProvider({ children }) {
   );
 
   const value = {
+    datasetId,
     csvData,
+    rowLines,
     columns,
     columnTypes,
     notes,
     fileName,
     file,
     delimiter,
+    choseDelimiter,
     splitFileBy,
 
     insights,
     setInsights,
     insightsLoading,
     generateInsights,
+    summaryRequest,
     qualityReport,
     columnProfile,
+    openIssueId,
+    setOpenIssueId,
 
     isSample,
     loadSample,
@@ -220,6 +248,9 @@ export function DataDocProvider({ children }) {
     error,
     setError,
     aiError,
+    aiErrorPage,
+    // An error from SQL belongs beside the SQL, not in the strip on top, when the Ask page is open.
+    failedSql: failedSql?.message === error ? failedSql : null,
 
     fileInputRef,
     queryInputRef,
@@ -235,11 +266,12 @@ export function DataDocProvider({ children }) {
     setActiveQueryIdx,
     activeQuery,
     queryLoading,
+    askedQuestion,
+    stopWaiting,
+    questionPayload,
     submitQuery,
     runSql,
     refinements,
-
-    clearCsvAndGoUpload,
   };
 
   return (

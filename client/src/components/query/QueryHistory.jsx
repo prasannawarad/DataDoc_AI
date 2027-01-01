@@ -1,31 +1,36 @@
+import { useState } from "react";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
+import { count } from "../../lib/issueText.js";
 
+const FIRST = 8;
+
+/** Every answer of this session, newest first. */
 export function QueryHistory() {
   const { queryHistory, activeQueryIdx, setActiveQueryIdx } = useDataDoc();
-
-  if (queryHistory.length === 0) return null;
+  const [showAll, setShowAll] = useState(false);
+  if (!queryHistory.length) return null;
+  const shown = showAll ? queryHistory : queryHistory.slice(0, Math.max(FIRST, activeQueryIdx + 1));
 
   return (
-    <div className="dd-query-sidebar">
-      <h2 className="dd-sidebar-title">History</h2>
-      {queryHistory.map((q, i) => (
-        <button
-          key={q.id}
-          type="button"
-          className="dd-history-item nav-item"
-          aria-current={activeQueryIdx === i ? "true" : undefined}
-          onClick={() => setActiveQueryIdx(i)}
-          style={{
-            background: activeQueryIdx === i ? "var(--surface3)" : "transparent",
-            borderColor: activeQueryIdx === i ? "var(--accent)" : "transparent",
-          }}
-        >
-          <div className="dd-history-q">{q.question}</div>
-          <div className="dd-history-meta">
-            {q.timestamp} · {q.result.rows.length.toLocaleString()} rows
-          </div>
+    <aside className="ask-history" aria-labelledby="history-title">
+      <h2 id="history-title">Asked so far</h2>
+      <ol>
+        {shown.map((q, i) => (
+          <li key={q.id}>
+            <button type="button" aria-current={activeQueryIdx === i ? "true" : undefined} onClick={() => setActiveQueryIdx(i)}>
+              <span className={`ask-history-q ${q.question === q.sql ? "ask-history-sql" : ""}`}>{q.question}</span>
+              <small>
+                {count(q.result.rows.length, "row")}, {q.timestamp}
+              </small>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {shown.length < queryHistory.length && (
+        <button type="button" className="link" onClick={() => setShowAll(true)}>
+          Show all {queryHistory.length}
         </button>
-      ))}
-    </div>
+      )}
+    </aside>
   );
 }

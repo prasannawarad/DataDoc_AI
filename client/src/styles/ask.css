@@ -1,0 +1,481 @@
+/* The Ask page */
+.ask-box {
+  padding: 30px var(--edge) 10px;
+  background: var(--blue);
+  color: #fff;
+}
+.ask-box form {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.ask-box textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 62px;
+  padding: 17px 20px;
+  border: 0;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 21px;
+  line-height: 28px;
+  resize: none;
+}
+.ask-box textarea::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+.ask-box .ask-sql {
+  font: 500 17px/28px var(--mono);
+}
+.ask-box .btn {
+  min-width: 156px;
+  min-height: 62px;
+  font-size: 20px;
+}
+.ask-box .btn:disabled {
+  opacity: 1;
+  background: #8f9bf0;
+}
+.ask-where {
+  max-width: 130ch;
+  text-wrap: pretty;
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.ask-where code {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--blue-deep);
+  overflow-wrap: anywhere;
+}
+/* The shortcuts hold the line open, so the page doesn't jump when the link to the details appears. */
+.ask-under {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  min-height: 44px;
+}
+.ask-under .sent {
+  flex: 1;
+  min-width: 0;
+}
+.ask-keys {
+  flex: none;
+  margin-left: auto;
+  padding-top: 11px;
+  font-size: 14px;
+  color: #dfe3ff;
+}
+.ask-keys kbd {
+  padding: 1px 6px;
+  border: 1px solid #8f9bf0;
+  border-radius: 3px;
+  font: inherit;
+}
+
+/* Ready-made questions */
+.ask-strip {
+  border-bottom: 1px solid var(--grid);
+}
+.ask-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 46px;
+  padding: 0 var(--edge);
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.ask-strip-head strong,
+.ask-strip-head .link {
+  color: var(--ink);
+}
+.ask-strip-head strong {
+  margin-right: 4px;
+}
+.ask-strip ol {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--grid);
+}
+.ask-strip li + li {
+  border-left: 1px solid var(--grid);
+}
+.ask-strip li button {
+  position: relative; /* holds the hidden ", done" */
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  align-content: start;
+  width: 100%;
+  height: 100%;
+  min-height: 72px;
+  padding: 14px 16px 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.ask-strip li:first-child button {
+  padding-left: var(--edge);
+}
+@media (hover: hover) {
+  .ask-strip li button:hover {
+    background: var(--marker-light);
+  }
+}
+.ask-strip li button[aria-current] {
+  background: var(--marker);
+}
+.ask-strip li button:focus-visible {
+  outline-offset: -4px;
+}
+.ask-number {
+  font: 600 20px/1.05 var(--hand);
+  color: var(--red);
+}
+.ask-blocked {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 14px var(--edge);
+  background: var(--marker-light);
+}
+
+/* Something went wrong, or is still going on */
+.ask-trouble {
+  margin: 24px var(--edge) 0;
+}
+.ask-trouble .btn,
+.ask-trouble .actions {
+  margin-top: 12px;
+}
+.ask-trouble .actions .btn {
+  margin-top: 0;
+}
+.ask-trouble pre {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 4px;
+  background: #fff;
+}
+.ask-trouble p {
+  max-width: 90ch;
+  overflow-wrap: anywhere;
+}
+.ask-waiting {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 20px var(--edge);
+  border-bottom: 1px solid var(--grid);
+  background: var(--marker-light);
+  overflow-wrap: anywhere;
+}
+.ask-waiting .link {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Nothing asked yet */
+.ask-empty {
+  max-width: 920px;
+  padding: 40px var(--edge) 56px;
+}
+.ask-empty h2 {
+  font-size: clamp(30px, 3.3vw, 46px);
+}
+.ask-empty p {
+  max-width: 62ch;
+  margin-top: 12px;
+  font-size: 18px;
+  line-height: 1.4;
+}
+.ask-empty ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.ask-empty li {
+  max-width: 100%;
+}
+.ask-empty li button {
+  max-width: min(100%, 300px);
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .ask-empty li button:hover {
+    background: var(--marker-light);
+  }
+}
+
+/* The answer, with the history beside it */
+.ask-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 52px;
+  align-items: start;
+  padding: 30px var(--edge) 56px;
+}
+.ask-answer {
+  min-width: 0;
+  scroll-margin-top: calc(var(--bar) + 12px);
+}
+.ask-old {
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 2px dashed var(--control-line);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.ask-old ~ .ask-question {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  color: var(--ink-2);
+}
+.ask-question {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  font-size: clamp(28px, 3.1vw, 44px);
+}
+.ask-explained {
+  max-width: 100ch;
+  margin-top: 10px;
+  font-size: 18px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.ask-count {
+  margin: 8px 0 18px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+/* A narrow table fits beside its chart, so both are on the first screen. */
+.ask-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.ask-table .sheet-scroll {
+  border-left: 1px solid var(--grid);
+}
+.ask-table .sheet-foot {
+  padding: 4px 0;
+}
+.ask-draw {
+  max-width: 100%;
+  margin-top: 16px;
+}
+.ask-nothing {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  padding: 22px 0 6px;
+  border-top: 3px solid var(--blue);
+  font-size: 18px;
+}
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 64px;
+  padding: 22px 0 6px;
+  border-top: 3px solid var(--blue);
+  color: var(--blue);
+}
+.figures div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.figures dt {
+  margin-top: 6px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.figures dd {
+  margin: 0;
+  font-size: clamp(44px, 6vw, 84px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.figures-none {
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  color: var(--ink-2);
+}
+.ask-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 26px 0 24px;
+}
+.ask-chips h3 {
+  margin-right: 6px;
+  font-size: 18px;
+}
+.ask-chips button {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 4px 15px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--blue);
+  color: var(--blue);
+  font-weight: 700;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+  .ask-chips button:hover {
+    background: var(--blue);
+    color: #fff;
+  }
+}
+.ask-answer > .sql {
+  margin-top: 24px;
+}
+
+.ask-history {
+  position: sticky;
+  top: calc(var(--bar) + 24px);
+  max-height: calc(100vh - var(--bar) - 48px);
+  overflow-y: auto;
+}
+.ask-history h2 {
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--ink);
+  font-size: 22px;
+}
+.ask-history li button {
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--grid);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+@media (hover: hover) {
+  .ask-history li button:hover {
+    background: var(--head);
+  }
+}
+.ask-history li button[aria-current] {
+  background: var(--marker);
+}
+.ask-history li button:focus-visible {
+  outline-offset: -4px;
+}
+.ask-history small {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.ask-history [aria-current] small {
+  color: var(--ink);
+}
+.ask-history-q {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ask-history-sql {
+  font: 500 13px/1.45 var(--mono);
+  -webkit-line-clamp: 2;
+}
+
+@media (max-width: 1180px) {
+  .ask-work {
+    grid-template-columns: minmax(0, 1fr) 240px;
+    gap: 32px;
+  }
+  .ask-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .ask-keys {
+    display: none;
+  }
+  .ask-under {
+    min-height: 0;
+  }
+  .ask-box {
+    padding-bottom: 20px;
+  }
+}
+@media (max-width: 900px) {
+  .ask-box {
+    padding: 16px var(--edge) 14px;
+  }
+  .ask-work {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 22px var(--edge) 40px;
+  }
+  .ask-strip ol {
+    grid-auto-columns: 216px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-left: var(--edge);
+  }
+  .ask-strip li {
+    scroll-snap-align: start;
+  }
+  .ask-history {
+    position: static;
+    max-height: none;
+  }
+}
+@media (max-width: 560px) {
+  .ask-box form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ask-box textarea {
+    flex: none;
+    font-size: 18px;
+  }
+  .ask-box .ask-sql {
+    font-size: 16px;
+  }
+  .ask-box .btn {
+    min-height: 52px;
+  }
+  .ask-waiting {
+    flex-wrap: wrap;
+  }
+}
+/* Scrolled into view, its buttons end above the tabs of a phone. */
+.ask-trouble--ai {
+  scroll-margin-bottom: calc(var(--bottom, 0px) + 12px);
+}

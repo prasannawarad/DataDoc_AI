@@ -1,0 +1,969 @@
+/* The first page. Phone layout at 760px: useIsPhone() in useHome.js uses the same width. */
+.app:has(.home) {
+  --edge: 56px; /* The sheet's row numbers are this wide, so all text starts at column A. */
+}
+.home h2 {
+  font-size: clamp(36px, 4.4vw, 64px);
+}
+.home h3 {
+  font-size: 24px;
+}
+.home details summary {
+  cursor: pointer;
+  padding: 11px 0;
+  font-weight: 600;
+  font-size: 16px;
+}
+.home-small {
+  max-width: 70ch;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+/* Hero: a yellow sheet */
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0 40px;
+  padding: 18px var(--edge) 26px;
+  background: var(--marker);
+  background-image: linear-gradient(#f0cf22 1px, transparent 1px), linear-gradient(90deg, #f0cf22 1px, transparent 1px);
+  background-size: 100% 38px, 118px 100%;
+  background-position: 0 8px, 55px 0;
+}
+.home-hero h1 {
+  grid-area: 1 / 1 / auto / -1;
+  font-size: clamp(46px, 6.1vw, 104px);
+  line-height: 0.96;
+}
+.home-break {
+  display: none;
+}
+.home-hero em {
+  font-style: normal;
+  color: var(--red);
+  white-space: nowrap;
+}
+.home-sub {
+  max-width: 600px;
+  margin: 22px 0 20px;
+  font-size: 21px;
+  line-height: 1.35;
+}
+.home-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.home-start p {
+  flex: 1 1 230px;
+  max-width: 310px;
+  padding-left: 8px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.home-grade {
+  grid-area: 2 / 2;
+  position: relative;
+  z-index: 3;
+  margin: 0 30px -12px 0;
+}
+.home-grade .grade {
+  padding: 20px 20px 16px;
+  text-align: center;
+  letter-spacing: -0.04em;
+}
+.home-grade-count {
+  display: block;
+  margin-top: 4px;
+  font-size: 24px;
+  color: var(--ink);
+  letter-spacing: 0;
+}
+
+/* The strip over the sheet */
+.home-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  height: 44px;
+  padding: 0 var(--edge);
+  background: var(--ink);
+  color: #fff;
+  font-size: 16px;
+  transition: background 0.25s;
+}
+.home-strip > * {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.home-tab {
+  margin-top: 6px;
+  padding: 0 16px;
+  border-radius: 4px 4px 0 0;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+}
+.home-state {
+  gap: 5px;
+  margin-left: auto;
+  color: var(--marker);
+  font-weight: 700;
+}
+.home-strip--clean {
+  background: var(--blue);
+}
+.home-strip--clean .home-state {
+  color: #fff;
+}
+.home-strip :focus-visible {
+  outline-color: var(--marker);
+  outline-offset: -3px;
+}
+
+/* The sheet */
+.home-sheet {
+  position: relative;
+  --row: 38px;
+}
+/* Everything fits, unless someone sets wider text. */
+.home-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.home-sheet table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+}
+.home-sheet th,
+.home-sheet td {
+  position: relative;
+  padding: 0 12px;
+  border-right: 1px solid var(--grid);
+  border-bottom: 1px solid var(--grid);
+  text-align: left;
+  white-space: nowrap;
+}
+.home-sheet tr > :last-child {
+  border-right: 0;
+}
+.home-sheet thead th {
+  height: 36px;
+}
+.home-sheet tbody div {
+  display: flex;
+  align-items: center;
+  height: var(--row);
+  transition: height 0.45s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.home-sheet .n {
+  text-align: right;
+}
+.home-sheet .n div {
+  justify-content: flex-end;
+}
+.home-sheet .hot {
+  background: var(--hot);
+}
+.home-sheet .home-no {
+  width: 56px;
+  min-width: 56px;
+  padding: 0;
+  background: var(--head);
+  color: var(--ink-2);
+  font-weight: 500;
+  font-size: 14px;
+  text-align: center;
+}
+.home-no div {
+  justify-content: center;
+}
+.home-letters td {
+  height: 24px;
+  background: var(--head);
+  color: var(--ink-2);
+  font-size: 13px;
+  text-align: center;
+}
+/* Rows of the file are left out here */
+.home-skip > * {
+  border-bottom: 5px double #a9aec6 !important;
+}
+.home-has {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .home-has:hover > :not(.home-no) {
+    background: var(--marker-light);
+  }
+}
+.home-lit > :not(.home-no) {
+  background: var(--marker);
+}
+@media (hover: hover) {
+  .home-lit:hover > :not(.home-no) {
+    background: var(--marker);
+  }
+}
+.home-lit > .home-no {
+  background: var(--ink);
+  color: #fff;
+}
+.home-sheet .home-note-cell {
+  width: 34%;
+  padding: 0;
+}
+.home-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  padding: 0 12px 0 8px;
+  border-radius: 4px;
+  font: 600 18.5px/1 var(--hand);
+  color: var(--red);
+  text-align: left;
+  clip-path: inset(-6px 100% -6px 0);
+  animation: home-write 0.5s linear forwards;
+}
+@keyframes home-write {
+  to {
+    clip-path: inset(-6px -6px -6px -6px);
+  }
+}
+.home-note-arrow {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+}
+.home-note[aria-expanded="true"] {
+  --ink-colour: #fff;
+  background: var(--red);
+  color: #fff;
+}
+@media (hover: hover) {
+  .home-has:hover .home-note {
+    --ink-colour: #fff;
+    background: var(--red);
+    color: #fff;
+  }
+}
+/* The worst typo asks for a look, once, when the pen is done. */
+.home-pulse {
+  animation: home-pulse 0.7s ease-in-out backwards;
+}
+@keyframes home-pulse {
+  40% {
+    transform: scale(1.15);
+  }
+}
+/* A cleaned result: the rows close up */
+.home-sheet .home-gone > * {
+  overflow: hidden;
+  visibility: hidden;
+  border-bottom-width: 0 !important;
+  transition: visibility 0s 0.45s;
+}
+.home-gone div {
+  height: 0 !important;
+}
+.home-gone .ink {
+  opacity: 0;
+}
+
+/* Why a row is marked */
+.home-slip {
+  position: absolute;
+  right: 24px;
+  z-index: 8;
+  width: 404px;
+  padding: 22px 22px 12px;
+  border-radius: 6px;
+  background: var(--blue);
+  color: #fff;
+  box-shadow: 0 18px 50px -12px rgba(23, 21, 46, 0.55);
+  scroll-margin: 16px;
+  animation: home-slip 0.22s ease-out;
+}
+.home-slip:focus {
+  outline: none;
+}
+@keyframes home-slip {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+.home .home-slip h2 {
+  margin: 0 40px 10px 0;
+  font-size: 27px;
+  line-height: 1.04;
+}
+.home-slip > p {
+  font-size: 16.5px;
+  line-height: 1.4;
+}
+.home-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+}
+.home-slip > .home-counts {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 17px;
+}
+.home-counts b {
+  font-size: 38px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.home-counts b + b {
+  margin-left: 10px;
+}
+.home-slip .btn {
+  width: 100%;
+}
+.home-slip pre {
+  max-height: 130px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: var(--blue-deep);
+  font-size: 13px;
+}
+.home-tally {
+  display: grid;
+  gap: 4px;
+  height: 152px; /* six rows, and no jump when they become four */
+  align-content: center;
+  margin: 10px 0;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.home-tally li {
+  display: grid;
+  grid-template-columns: 56px 1fr 28px;
+  align-items: center;
+  gap: 10px;
+}
+.home-tally i {
+  width: calc(var(--share) * 100%);
+  min-width: 3px;
+  height: 14px;
+  background: #fff;
+  transform-origin: left;
+  animation: home-grow 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.home-tally .home-odd {
+  color: var(--marker);
+  font-weight: 700;
+}
+.home-tally .home-odd i {
+  background: var(--marker);
+}
+@keyframes home-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Sections */
+.home-section {
+  padding: 88px var(--edge);
+}
+.home-lead {
+  max-width: 34ch;
+  margin: 20px 0 26px;
+  font-size: 19px;
+}
+.home-sql pre {
+  padding: 14px 16px;
+  border-radius: 4px;
+  background: var(--head);
+}
+
+/* One typo made North look best */
+.home-story {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 64px;
+}
+.home-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.home-regions {
+  --room: 160px; /* for the numbers after the longest bar */
+  position: relative;
+  height: 308px;
+  margin: 18px 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+.home-regions > div {
+  --step: 44px;
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  height: var(--step);
+  transform: translateY(calc(var(--place) * var(--step)));
+  transition: transform 0.6s cubic-bezier(0.3, 0.9, 0.3, 1), opacity 0.3s;
+}
+.home-regions--clean > div {
+  --step: 77px;
+}
+.home-regions .home-blank {
+  margin-left: -5px;
+  padding: 1px 5px;
+}
+.home-regions .marked {
+  justify-self: start;
+  line-height: 1.15;
+}
+.home-regions i {
+  grid-area: 1 / 2;
+  width: calc(var(--share) * (100% - var(--room)));
+  height: 28px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ink);
+  transition: width 0.6s cubic-bezier(0.3, 0.9, 0.3, 1), height 0.6s, background 0.3s;
+}
+.home-regions .home-wrong {
+  background: var(--red);
+}
+.home-regions--clean i {
+  height: 46px;
+  background: var(--blue);
+}
+.home-regions b {
+  position: relative;
+  grid-area: 1 / 2;
+  justify-self: start;
+  margin-left: calc(var(--share) * (100% - var(--room)) + 16px);
+  white-space: nowrap;
+}
+.home-regions small {
+  margin-left: 22px;
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.home-regions .home-merged {
+  opacity: 0;
+}
+
+/* What the one typo does, in two numbers */
+.home-figures {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 10px 20px;
+  margin-top: 44px;
+}
+.home-figures b {
+  font-size: clamp(72px, 8.4vw, 128px);
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  color: var(--red);
+}
+.home-figures b + svg + b {
+  color: var(--blue);
+}
+.home-figures span {
+  grid-column: 1 / -1;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* Then ask it something */
+.home-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: start;
+  gap: 64px;
+  background: var(--blue);
+  color: #fff;
+}
+.home-questions {
+  margin: 30px 0 22px;
+  border-top: 1px solid #6474f5;
+}
+.home-questions button {
+  width: 100%;
+  min-height: 58px;
+  padding: 12px 14px;
+  border-bottom: 1px solid #6474f5;
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+@media (hover: hover) {
+  .home-questions button:hover {
+    background: var(--blue-deep);
+  }
+}
+.home-questions button[aria-pressed="true"] {
+  background: var(--marker);
+  color: var(--ink);
+}
+.home-questions + p {
+  max-width: 46ch;
+}
+.home-ask .link {
+  margin-top: 8px;
+}
+.home-answer {
+  min-width: 0;
+  min-height: 468px;
+  padding: 26px 28px 14px;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
+.home-answer :focus-visible {
+  outline-color: var(--blue);
+}
+.home-answer > p {
+  min-height: 2.9em;
+  margin: 8px 0 20px;
+  color: var(--ink-2);
+}
+.home-result {
+  display: grid;
+  align-items: center;
+  min-height: 262px;
+}
+.home-result > * {
+  min-width: 0;
+}
+.home-months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(3px, 0.7vw, 10px);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.home-months li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 250px;
+}
+.home-months li > span:first-child:not(.sr) {
+  font-weight: 700;
+}
+.home-months i {
+  width: 100%;
+  height: calc(var(--share) * 196px);
+  margin: 3px 0 5px;
+  border-radius: 3px 3px 0 0;
+  background: var(--blue);
+  transform-origin: bottom;
+  animation: home-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes home-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+.home-bars {
+  display: grid;
+  gap: 20px;
+}
+.home-bars li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.home-bars div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.home-bars i {
+  width: calc(var(--share) * (100% - 72px));
+  height: 46px;
+  border-radius: 0 3px 3px 0;
+  background: var(--blue);
+  transform-origin: left;
+  animation: home-grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+/* What leaves your browser */
+.home-sent {
+  width: 100%;
+  margin: 34px 0 16px;
+  border-collapse: collapse;
+}
+.home-sent tbody > tr > * {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--grid);
+  text-align: left;
+  vertical-align: baseline;
+  font-size: 18px;
+}
+.home-sent tbody > tr:first-child > * {
+  border-top: 2px solid var(--ink);
+}
+.home-sent th {
+  width: 41.6%;
+  padding-right: 64px !important;
+  font-weight: 700;
+  font-size: 21px !important;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.home-sent tbody tr:first-child td {
+  font-weight: 700;
+  font-size: 21px;
+  color: var(--blue);
+}
+
+/* Now try yours: a selected cell */
+.home-yours {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 56px;
+  padding-block: 72px;
+  background: var(--marker);
+}
+.home-drop {
+  position: relative;
+  padding: 52px 40px;
+  border: 3px solid var(--blue);
+  background: #fff;
+}
+.home-drop::after {
+  content: "";
+  position: absolute;
+  right: -9px;
+  bottom: -9px;
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--marker);
+  background: var(--blue);
+}
+@media (hover: hover) {
+  .home-drop:hover {
+    background: var(--head);
+  }
+}
+.home-drop button {
+  margin-top: 16px;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.3;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+/* The whole box is the button */
+.home-drop button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.home-drop p {
+  margin-top: 6px;
+}
+.home-drop .home-what {
+  max-width: 56ch;
+  margin-top: 14px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.home-no-file p {
+  margin-bottom: 14px;
+  font-weight: 700;
+  font-size: 21px;
+}
+
+@media (max-width: 1240px) and (min-width: 761px) {
+  .home-wide {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .home-start p {
+    flex-basis: 100%;
+    padding-left: 0;
+  }
+}
+@media (max-width: 1000px) and (min-width: 761px) {
+  .home-tablet {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .app:has(.home) {
+    --edge: 40px;
+  }
+  .home-section {
+    padding-block: 64px;
+  }
+  .home-story,
+  .home-ask,
+  .home-yours {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .home-figures {
+    display: none;
+  }
+  .home-story .home-lead {
+    max-width: 54ch;
+    min-height: 3em; /* Both texts fit, so the chart below stays put. */
+  }
+  .home-sheet .home-no {
+    width: 40px;
+    min-width: 40px;
+  }
+  .home-sheet th,
+  .home-sheet td {
+    padding: 0 8px;
+  }
+  .home-note {
+    font-size: 16px;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 760px) {
+  .app:has(.home) {
+    --edge: 16px;
+  }
+  .home h2 {
+    font-size: clamp(34px, 10vw, 46px);
+  }
+  .home h3 {
+    font-size: 22px;
+  }
+  .home-section {
+    padding-block: 56px;
+  }
+  .home-hero {
+    display: block;
+    padding-block: 10px 18px;
+    background-position: 0 8px, 27px 0;
+  }
+  .home-hero h1 {
+    max-width: 6.6em;
+    font-size: clamp(42px, 12.6vw, 60px);
+  }
+  .home-sub {
+    margin: 16px 0 14px;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+  .home-start {
+    gap: 8px;
+  }
+  .home-start .btn {
+    flex: 1;
+    padding: 0 8px;
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  .home-start p {
+    flex-basis: 100%;
+    max-width: none;
+    padding: 4px 0 0;
+    font-size: 14.5px;
+  }
+  /* The first line ends before the grade at every width. */
+  .home-break {
+    display: inline;
+  }
+  .home-pitch {
+    clear: both;
+  }
+  .home-grade {
+    float: right;
+    height: 50px; /* less than the circle, so the second line of the title can pass under it */
+    margin: 6px 4px 0 0;
+  }
+  .home-state {
+    white-space: normal;
+  }
+  .home-grade .grade {
+    padding: 9px 8px 7px;
+    font-size: 25px;
+  }
+  .home-grade-count {
+    margin-top: 1px;
+    font-size: 13px;
+  }
+  .home-strip {
+    height: 40px;
+    gap: 12px;
+    padding: 0 12px 0 0;
+    font-size: 15px;
+  }
+  .home-tab {
+    padding: 0 10px;
+  }
+  .home-of,
+  .home-state span,
+  .home-strip--clean .home-tab {
+    display: none;
+  }
+  .home-strip--clean {
+    padding-left: 12px;
+  }
+  .home-strip--clean .home-state {
+    margin-left: 0;
+  }
+  .home-strip .link {
+    margin-left: auto;
+  }
+  .home-sheet {
+    --row: 34px;
+  }
+  /* Everything fits, unless someone sets wider text. */
+.home-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.home-sheet table {
+    font-size: 14px;
+  }
+  .home-sheet th,
+  .home-sheet td {
+    padding: 0 5px;
+  }
+  .home-sheet thead th {
+    height: 30px;
+    font-size: 13px;
+    letter-spacing: -0.02em;
+  }
+  .home-sheet .home-no {
+    width: 28px;
+    min-width: 28px;
+    font-size: 13px;
+  }
+  .home-letters {
+    display: none;
+  }
+  .home-sheet tr > .n:last-child {
+    padding-right: 14px;
+  }
+  .home-has > * {
+    border-bottom-style: dashed;
+  }
+  .home-sheet .home-note-row td {
+    padding: 0 0 0 28px;
+    border-bottom-style: solid;
+  }
+  .home-note-row div {
+    height: 44px;
+  }
+  .home-note {
+    width: 100%;
+    min-height: 44px;
+    font-size: 18px;
+  }
+  @media (hover: hover) {
+    .home-has:hover .home-note:not([aria-expanded="true"]) {
+      --ink-colour: var(--red);
+      background: none;
+      color: var(--red);
+    }
+  }
+  .home-slip {
+    position: fixed;
+    inset: auto 8px calc(8px + var(--bottom));
+    z-index: 30;
+    width: auto;
+    max-height: 72vh;
+    overflow-y: auto;
+  }
+  @keyframes home-slip {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+  .home-story .home-lead {
+    min-height: 5.8em;
+    margin-bottom: 0;
+  }
+  .home-chart-head .switch {
+    width: 100%;
+  }
+  .home-regions {
+    --room: 76px;
+  }
+  .home-regions small {
+    display: none;
+  }
+  .home-regions > div {
+    grid-template-columns: 54px minmax(0, 1fr);
+  }
+  .home-answer .sheet table {
+    font-size: 14px;
+  }
+  .home-answer .sheet th,
+  .home-answer .sheet td {
+    padding: 0 8px;
+  }
+  .home-answer .sheet tr > :last-child {
+    padding-right: 16px;
+  }
+  .home-answer {
+    margin: 0 -6px;
+    padding: 20px 14px 8px;
+  }
+  .home-answer > p {
+    min-height: 4.4em;
+  }
+  .home-months {
+    font-size: 13px;
+  }
+  .home-bars li {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+  .home-sent,
+  .home-sent tbody,
+  .home-sent tr,
+  .home-sent th,
+  .home-sent td {
+    display: block;
+    width: auto;
+  }
+  .home-sent tbody > tr > th {
+    padding: 18px 0 6px !important;
+    border-bottom: 0;
+  }
+  .home-sent tbody > tr > td {
+    padding: 0 0 18px;
+    border-top: 0 !important;
+  }
+  .home-drop {
+    padding: 34px 20px;
+  }
+}
