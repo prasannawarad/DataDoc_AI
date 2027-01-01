@@ -10,7 +10,7 @@ const MAX_SUGGESTIONS = 5;
 
 /**
  * @param left, right  { name, rows, columns }
- * @returns best first: { leftColumn, rightColumn, score (0-1), overlapPct (left rows with a match),
+ * @returns best first: { leftColumn, rightColumn, score (0-1), matchedRows (left rows with a match), overlapPct (their share),
  *   nameSimilarity (0-1), leftUnique, rightUnique, cardinality, joinedRows, warning (or null), sql }
  */
 export function suggestJoinKeys(left, right) {
@@ -64,6 +64,7 @@ function comparePair(l, r, left, right) {
     leftColumn: l.column,
     rightColumn: r.column,
     score: Number(score.toFixed(2)),
+    matchedRows,
     overlapPct: Number((overlap * 100).toFixed(1)),
     nameSimilarity: Number(nameSimilarity.toFixed(2)),
     leftUnique: l.isUnique,

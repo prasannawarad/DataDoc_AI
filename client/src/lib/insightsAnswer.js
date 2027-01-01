@@ -22,3 +22,7 @@ export function cleanInsights(answer, topIssues = []) {
     advice: advice.filter((a, i) => a.issue && (a.explanation || a.steps.length) && advice.findIndex((b) => b.issue === a.issue) === i),
   };
 }
+
+/** True when nothing in the AI's answer could be used. */
+export const isEmptyReport = ({ summary, key_stats, findings, suggested_queries, advice }) =>
+  !summary && ![key_stats, findings, suggested_queries, advice].some((part) => part.length);

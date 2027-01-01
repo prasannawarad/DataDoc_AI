@@ -5,7 +5,8 @@ const TIMEOUT_MS = 60_000;
 /** A failure whose message is written for the user. */
 export class AiError extends Error {}
 
-const NOT_SET_UP = "AI isn't set up on this site.";
+/** No key or no server, so trying again won't help. */
+export const NOT_SET_UP = "AI isn't set up on this site.";
 const UNREADABLE = "The AI's answer couldn't be read. Try again, or word it differently.";
 
 function buildApiUrl(path) {

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { QueryInput } from "./QueryInput.jsx";
 import { QueryHistory } from "./QueryHistory.jsx";
-import { ChartRenderer } from "./ChartRenderer.jsx";
+import { Chart } from "../common/Chart.jsx";
 import { ResultsTable } from "./ResultsTable.jsx";
 import { RefinementChips } from "./RefinementChips.jsx";
 import { TourPanel } from "./TourPanel.jsx";
@@ -81,9 +81,9 @@ export function QueryPage() {
               </div>
 
               {activeQuery.chart_type !== "table" && (
-                <ChartRenderer
+                <Chart
                   data={activeQuery.result}
-                  chartType={activeQuery.chart_type}
+                  type={activeQuery.chart_type}
                   config={activeQuery.chart_config}
                 />
               )}

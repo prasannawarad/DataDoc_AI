@@ -181,3 +181,49 @@ it("only the newest file counts, even if an older one finishes later", async () 
   await act(async () => finish());
   expect(ctx.fileName).toBe("sample_retail_orders.csv");
 });
+
+it("keeps what was typed while the AI worked, and can stop waiting", async () => {
+  await upload(file("a.csv", "id,v\n1,2\n"));
+  let answer;
+  const ask = async (text) => {
+    aiReplies(new Promise((resolve) => (answer = resolve)));
+    await act(async () => ctx.setNlQuery(text));
+    await act(async () => void ctx.submitQuery());
+  };
+  await ask("How many rows?");
+  expect(ctx.askedQuestion).toBe("How many rows?");
+  await act(async () => ctx.setNlQuery("And next?"));
+  await act(async () => answer({ sql: "SELECT COUNT(*) AS n FROM data" }));
+  expect(ctx).toMatchObject({ nlQuery: "And next?", queryLoading: false, activeQuery: { byAi: true } });
+
+  await ask("Again?");
+  await act(async () => ctx.stopWaiting());
+  await act(async () => answer({ sql: "SELECT v FROM data" }));
+  expect(ctx).toMatchObject({ nlQuery: "Again?", queryLoading: false, queryHistory: [{ question: "How many rows?" }] });
+});
+
+it("shows exactly what it sends", async () => {
+  await upload(file("a.csv", "id,v\n1,2\n"));
+  aiReplies({ sql: "SELECT v FROM data", summary: "s" });
+  await act(async () => ctx.submitQuery("How many?"));
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual(ctx.questionPayload("How many?"));
+  const { payload } = ctx.summaryRequest();
+  await act(async () => ctx.generateInsights());
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual(payload);
+});
+
+it("an AI answer with nothing in it is an error, not an empty summary", async () => {
+  await upload(file("a.csv", "id,v\n1,2\n"));
+  aiReplies({ findings: [5] });
+  await act(async () => ctx.generateInsights());
+  expect(ctx).toMatchObject({ insights: null, aiErrorPage: "summary" });
+  expect(ctx.aiError).toMatch(/empty answer/);
+});
+
+it("knows which error came from SQL, and which SQL it was", async () => {
+  await upload(file("a.csv", "id,v\n1,2\n"));
+  await act(async () => ctx.runSql("SELECT nope FROM data"));
+  expect(ctx.failedSql.sql).toBe("SELECT nope FROM data");
+  await act(async () => ctx.setError("Something else"));
+  expect(ctx.failedSql).toBeNull();
+});

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useDataDoc } from "../../context/DataDocContext.jsx";
 import { executeQuery } from "../../lib/sqlEngine.js";
 import { quoteIdent } from "../../lib/sqlParser.js";
-import { ChartRenderer } from "../query/ChartRenderer.jsx";
+import { Chart } from "../common/Chart.jsx";
 
 const MAX_BARS = 30;
 
@@ -43,7 +43,7 @@ export function PreviewChart() {
         </label>
         {result.rows.length === MAX_BARS && <span>The {MAX_BARS} most common values</span>}
       </div>
-      <ChartRenderer data={result} chartType="bar" config={config} />
+      <Chart data={result} type="bar" config={config} />
     </section>
   );
 }

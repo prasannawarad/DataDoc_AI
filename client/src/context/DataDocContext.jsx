@@ -19,7 +19,7 @@ import {
   SAMPLE_FILE_NAME,
 } from "../lib/sampleData.js";
 import { insightsPayload } from "../lib/aiPayload.js";
-import { cleanInsights } from "../lib/insightsAnswer.js";
+import { cleanInsights, isEmptyReport } from "../lib/insightsAnswer.js";
 import { rankIssues, getColumnsUsedInQueries } from "../lib/issueRanking.js";
 
 const DataDocContext = createContext(null);
@@ -64,6 +64,7 @@ export function DataDocProvider({ children }) {
 
   const [error, setError] = useState("");
   const [aiError, setAiError] = useState(""); // Kept apart from `error`: everything but the AI still works.
+  const [aiErrorPage, setAiErrorPage] = useState("ask"); // Which page asked: "ask" or "summary".
   const [tourOpen, setTourOpen] = useState(false);
 
   const queryInputRef = useRef(null);
@@ -82,6 +83,11 @@ export function DataDocProvider({ children }) {
   const { secondTable, readingSecond, addSecondTable, clearSecondTable, replaceSecondTable, joinSuggestions } =
     useSecondTable({ csvData, columns, setError });
 
+  const setAskAiError = useCallback((message) => {
+    setAiError(message);
+    setAiErrorPage("ask");
+  }, []);
+
   const {
     nlQuery,
     setNlQuery,
@@ -90,6 +96,10 @@ export function DataDocProvider({ children }) {
     activeQueryIdx,
     setActiveQueryIdx,
     queryLoading,
+    askedQuestion,
+    stopWaiting,
+    questionPayload,
+    failedSql,
     submitQuery,
     runSql,
     resetQuerySession,
@@ -100,7 +110,7 @@ export function DataDocProvider({ children }) {
     columnTypes,
     callGeminiJson,
     setError,
-    setAiError,
+    setAiError: setAskAiError,
   });
 
   /** Clears everything that belonged to the previous file. */
@@ -156,6 +166,13 @@ export function DataDocProvider({ children }) {
     setTourOpen(true);
   }, [openDataset, restoreSampleCustomers, cancelRead]);
 
+  /** What the summary sends to the AI. The Summary page can show it. */
+  const summaryRequest = useCallback(() => {
+    const rankedIssues = rankIssues(qualityReport.issues, { columnsUsedInQueries: getColumnsUsedInQueries(queryHistory) });
+    const table = { name: "data", rows: csvData, columns, columnTypes };
+    return { rankedIssues, payload: insightsPayload(table, { score: qualityReport.score, rankedIssues }) };
+  }, [csvData, columns, columnTypes, qualityReport, queryHistory]);
+
   const generateInsights = useCallback(async () => {
     if (!csvData?.length || insightsRequest.current) return;
 
@@ -165,11 +182,14 @@ export function DataDocProvider({ children }) {
 
     setInsightsLoading(true);
     setAiError("");
+    setAiErrorPage("summary");
     try {
-      const rankedIssues = rankIssues(qualityReport.issues, { columnsUsedInQueries: getColumnsUsedInQueries(queryHistory) });
-      const table = { name: "data", rows: csvData, columns, columnTypes };
-      const answer = await callGeminiInsightsJson(insightsPayload(table, { score: qualityReport.score, rankedIssues }), signal);
-      if (!signal.aborted) setInsights(cleanInsights(answer, rankedIssues));
+      const { rankedIssues, payload } = summaryRequest();
+      const answer = await callGeminiInsightsJson(payload, signal);
+      if (signal.aborted) return;
+      const report = cleanInsights(answer, rankedIssues);
+      if (isEmptyReport(report)) throw new AiError("The AI sent back an empty answer. Try again.");
+      setInsights(report);
     } catch (err) {
       if (!signal.aborted) setAiError(err instanceof AiError ? err.message : `The AI's answer didn't work. ${err.message}`);
     } finally {
@@ -179,7 +199,7 @@ export function DataDocProvider({ children }) {
         setInsightsLoading(false);
       }
     }
-  }, [csvData, columns, columnTypes, qualityReport, callGeminiInsightsJson, queryHistory]);
+  }, [csvData, summaryRequest, callGeminiInsightsJson]);
 
   const activeQuery = useMemo(() => {
     if (activeQueryIdx === null || !queryHistory.length) return null;
@@ -208,6 +228,7 @@ export function DataDocProvider({ children }) {
     setInsights,
     insightsLoading,
     generateInsights,
+    summaryRequest,
     qualityReport,
     columnProfile,
     openIssueId,
@@ -227,6 +248,9 @@ export function DataDocProvider({ children }) {
     error,
     setError,
     aiError,
+    aiErrorPage,
+    // An error from SQL belongs beside the SQL, not in the strip on top, when the Ask page is open.
+    failedSql: failedSql?.message === error ? failedSql : null,
 
     fileInputRef,
     queryInputRef,
@@ -242,6 +266,9 @@ export function DataDocProvider({ children }) {
     setActiveQueryIdx,
     activeQuery,
     queryLoading,
+    askedQuestion,
+    stopWaiting,
+    questionPayload,
     submitQuery,
     runSql,
     refinements,

@@ -9,9 +9,10 @@ const text = (v) => (typeof v === "string" ? v : "");
 
 /**
  * The details can come from the AI, so anything with the wrong shape is replaced here, before React sees it.
- * @returns {{ id, question, sql, explanation, chart_type, chart_config, result, timestamp }}
+ * byAi: the AI wrote the SQL. follows: the question this one refines.
+ * @returns {{ id, question, sql, explanation, chart_type, chart_config, result, timestamp, byAi, follows }}
  */
-export function createEntry({ question, sql, explanation, chart_type, chart_config, result }) {
+export function createEntry({ question, sql, explanation, chart_type, chart_config, result, byAi = false, follows = "" }) {
   const config = { x_column: text(chart_config?.x_column), y_column: text(chart_config?.y_column), title: text(chart_config?.title) };
   let chart = pickChart(result);
   if (chart_type === "table") chart = { chart_type, chart_config: {} };
@@ -27,6 +28,8 @@ export function createEntry({ question, sql, explanation, chart_type, chart_conf
     ...chart,
     result,
     timestamp: new Date().toLocaleTimeString(),
+    byAi,
+    follows,
   };
 }
 
