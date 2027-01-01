@@ -14,7 +14,7 @@ const goTo = (page) => fireEvent.click(within(screen.getByRole("navigation", { n
 const problem = (name) => screen.findByRole("heading", { level: 1, name });
 /** Opens the sample, which starts on Problems, and goes to Ask. */
 const askSample = () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Ask");
 };
 const csv = (name, text) => Object.assign(new File([text], name), { arrayBuffer: async () => new TextEncoder().encode(text).buffer });
@@ -51,6 +51,54 @@ const QUESTIONS = TOUR_QUESTIONS.map((step) => step.question);
 const answerTitle = () => screen.getByRole("heading", { level: 2, name: (_, el) => el.id === "answer-title" }).textContent;
 const strip = () => within(screen.getByRole("region", { name: "Questions to try" }));
 
+it("home: a marked row says why, shows the cleaned result and takes it back", async () => {
+  const sheet = () => within(screen.getByRole("region", { name: "The sample file, marked up" }));
+  expect(screen.getByText("59/100")).toBeTruthy();
+  const note = () => sheet().getByRole("button", { name: /^same as row 11/ });
+  fireEvent.click(note());
+  expect(note().getAttribute("aria-expanded")).toBe("true");
+  const slip = sheet().getByRole("dialog", { name: "4 rows repeat another row" });
+  expect(document.activeElement).toBe(slip);
+  expect(within(slip).getByText("SELECT DISTINCT * FROM data")).toBeTruthy();
+  fireEvent.keyDown(slip, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(note());
+
+  fireEvent.click(note());
+  click("Show it without the repeats");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(sheet().getByRole("status").textContent).toBe("Cleaned result: 200 rows. The file isn't changed.");
+  await waitFor(() => expect(document.activeElement.textContent).toBe("Undo"));
+  click("Undo");
+  expect(sheet().getByRole("status").textContent).toMatch(/^Click a red mark/);
+});
+
+it("home: a mark opens its problem in the app", async () => {
+  click(/^same place as West\?/);
+  click("Join 6 spellings into 4 regions");
+  expect(within(screen.getByRole("dialog")).getByText("89")).toBeTruthy(); // 86 West and 3 west.
+  click("Open this in the app");
+  expect(await problem("Same region, different spelling")).toBeTruthy();
+});
+
+it("home: the regions as written and cleaned, and questions that run without the AI", () => {
+  expect(screen.getByText("North: 540.27, 47 orders")).toBeTruthy();
+  click("Cleaned");
+  expect(screen.getByText("NORTH: 228.1, 46 orders")).toBeTruthy();
+  expect(screen.getByText(/East leads. North drops from 540 to 228/)).toBeTruthy();
+
+  const answer = within(screen.getByRole("region", { name: "Answer" }));
+  expect(answer.getByRole("heading", { name: "How does revenue change month by month?" })).toBeTruthy();
+  expect(answer.getAllByRole("listitem")).toHaveLength(12);
+  click("Which orders look far too big?");
+  expect(answer.getAllByText(/far from the rest/)).toHaveLength(4);
+  click("Which customer segments spend the most?");
+  expect(answer.getAllByRole("listitem")).toHaveLength(3);
+  expect(fetch).not.toHaveBeenCalled();
+  click("Ask your own question");
+  expect(box()).toBeTruthy();
+});
+
 it("sample data, all five questions, then a chip, without the AI", async () => {
   askSample();
   QUESTIONS.forEach((question, i) => {
@@ -83,7 +131,7 @@ it("hides and reopens the questions", () => {
 });
 
 it("offers the customers table back when a question needs it, then goes on", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Data");
   click("Remove");
   goTo("Ask");
@@ -171,7 +219,7 @@ it("starter questions for a file of your own", async () => {
 });
 
 it("the sample opens on its first problem, with the rows and the cleaned result in place", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   expect(await problem("12 blank cells in channel")).toBeTruthy();
   const rows = () => within(screen.getByRole("region", { name: "12 blank cells in channel" })).getAllByRole("row").slice(1);
   expect(rows()).toHaveLength(12);
@@ -190,7 +238,7 @@ it("the sample opens on its first problem, with the rows and the cleaned result 
 });
 
 it("walks through the problems to the question box", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   const titles = [];
   while (screen.queryByRole("button", { name: "Next problem" })) {
     titles.push(document.activeElement.textContent);
@@ -205,7 +253,7 @@ it("walks through the problems to the question box", async () => {
 });
 
 it("filters the problems, and opens the first one left", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   const list = () => within(screen.getByRole("complementary", { name: "Problems in this file" })).getAllByRole("listitem");
   expect(list()).toHaveLength(7);
   click("Low 2");
@@ -221,7 +269,7 @@ it("filters the problems, and opens the first one left", async () => {
 });
 
 it("Edit in Ask runs the SQL there and puts it in the box", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   click("Cleaned result (192)");
   click("Edit in Ask");
   expect(screen.getByRole("heading", { name: "12 blank cells in channel: cleaned result" })).toBeTruthy();
@@ -231,7 +279,7 @@ it("Edit in Ask runs the SQL there and puts it in the box", async () => {
 });
 
 it("a mark on the whole sheet opens its problem", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Data");
   const sheet = within(screen.getByRole("region", { name: "Rows from your file" }));
   expect(screen.getByText("First 12 of 204 rows")).toBeTruthy();
@@ -263,7 +311,7 @@ it("a wrong address says so", () => {
 });
 
 it("takes a file dropped on any page, and starts over with it", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Summary");
   const target = screen.getByRole("contentinfo");
   fireEvent.dragOver(target, { dataTransfer: { types: ["text/plain"] } });
@@ -277,7 +325,7 @@ it("takes a file dropped on any page, and starts over with it", async () => {
 });
 
 it("runs a suggested join", () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Data");
   expect(screen.getByRole("heading", { name: "201 of your 204 rows find a match on customer_id" })).toBeTruthy();
   expect(screen.getByText(/3 rows without a match would be left out.*nothing is counted twice.*The result has 201 rows/)).toBeTruthy();
@@ -287,7 +335,7 @@ it("runs a suggested join", () => {
 });
 
 it("says what each column holds, and a problem there opens", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Data");
   const row = (name) => within(screen.getByRole("table", { name: "What is in each column" })).getByRole("rowheader", { name: new RegExp(`^${name}`) }).closest("tr");
   expect(row("order_id").textContent).toMatch(/ID for each row\. .*such as ORD-.*200none/);
@@ -299,7 +347,7 @@ it("says what each column holds, and a problem there opens", async () => {
 });
 
 it("compares averages, and warns when odd values pull them", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Data");
   await waitFor(() => expect(newPlot).toHaveBeenCalled());
   expect(newPlot.mock.lastCall[1][0].text[0]).toBe("144.41");
@@ -334,7 +382,7 @@ it("when the AI is missing, says so and keeps SQL working", async () => {
 });
 
 it("Insights keeps the quality results when the AI fails, and can try again", async () => {
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Summary");
   expect(screen.getByText("59/100")).toBeTruthy();
   expect(screen.getByText(/^This sends Google Gemini .* first 5 rows/)).toBeTruthy();
@@ -358,7 +406,7 @@ it("shows the AI's words, its advice beside the problem, and runs a suggested qu
         issue_advice: [{ issue: 1, explanation: "Totals are wrong.", steps: ["1. Look"] }],
       })
     : answer({ sql: "SELECT COUNT(*) AS n FROM data" }));
-  click("Try it with sample data");
+  click("Try the sample file");
   goTo("Summary");
   click("Write AI summary");
   for (const text of ["Orders of 2024.", "Four regions.", "Totals are wrong.", "Look"]) expect(await screen.findByText(text)).toBeTruthy();
@@ -421,7 +469,7 @@ it("Insights for a new file never shows the previous file's answer", async () =>
 });
 
 it("says what is wrong with a file it can't open", async () => {
-  const dropZone = screen.getByRole("button", { name: /Drop a CSV here/ });
+  const dropZone = screen.getByRole("button", { name: /Drop a CSV anywhere/ });
   fireEvent.drop(dropZone, { dataTransfer: { files: [csv("report.xlsx", "x")] } });
   expect((await screen.findByRole("alert")).textContent).toMatch(/"report.xlsx" isn't a CSV file/);
   upload(csv("empty.csv", "only,headers"));

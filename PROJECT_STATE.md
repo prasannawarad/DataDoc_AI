@@ -53,7 +53,7 @@ DataDoc_AI/
 │           ├── layout/
 │           │   ├── Navbar.jsx
 │           │   └── Footer.jsx
-│           ├── upload/UploadPage.jsx
+│           ├── home/ HomePage.jsx, SampleSheet.jsx, ProblemSlip.jsx, RegionStory.jsx, AskSample.jsx, useHome.js
 │           ├── explore/
 │           │   ├── ExplorePage.jsx
 │           │   ├── ColumnProfileCards.jsx

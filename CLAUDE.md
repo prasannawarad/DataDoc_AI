@@ -43,6 +43,7 @@ All optional. Without them only the AI features stop working.
 - "Show fix" only returns a cleaned result. Nothing changes the loaded data, so don't label it as if it did.
 - AI failures go to `aiError`, not `error`. A host without the API answers `/api/*` with the app's HTML page, sometimes with status 200.
 - Charts use the basic Plotly build (bar, scatter, pie). It loads with a script tag because Chrome won't retry a failed `import()`.
+- The first page shows real output for the sample from `lib/homeSample.json`, so nothing runs before it paints. `homeSample.test.js` fails when that drifts and says how to write it again.
 - The tour matches steps to history by exact SQL text.
 
 ## What does not exist

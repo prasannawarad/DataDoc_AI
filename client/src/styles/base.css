@@ -257,10 +257,20 @@ h1:focus {
 }
 
 .foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 32px;
   padding: 20px var(--edge);
   border-top: 1px solid var(--grid);
   font-size: 14px;
   color: var(--ink-2);
+}
+
+.foot a {
+  display: inline-block;
+  padding: 12px 0;
+  margin: -12px 0;
 }
 
 /* One line under the bar: reading a file, or an error */

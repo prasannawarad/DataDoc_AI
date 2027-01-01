@@ -6,6 +6,7 @@ import { ErrorBanner } from "./components/common/ErrorBanner.jsx";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { PageMessage } from "./components/common/PageMessage.jsx";
 import { DataPage } from "./components/data/DataPage.jsx";
+import { HomePage } from "./components/home/HomePage.jsx";
 import { InsightsPage } from "./components/insights/InsightsPage.jsx";
 import { FileDrop } from "./components/layout/FileDrop.jsx";
 import { Footer } from "./components/layout/Footer.jsx";
@@ -14,7 +15,6 @@ import { TopBar } from "./components/layout/TopBar.jsx";
 import { ProblemsPage } from "./components/problems/ProblemsPage.jsx";
 import { QueryPage } from "./components/query/QueryPage.jsx";
 import { RequireData } from "./components/routing/RequireData.jsx";
-import { UploadPage } from "./components/upload/UploadPage.jsx";
 
 const HOME_TITLE = document.title; // From index.html.
 const TITLES = {
@@ -64,7 +64,7 @@ export function AppShell() {
       <main id="content" tabIndex={-1}>
         <ErrorBoundary key={pathname}>
           <Routes>
-            <Route path={ROUTES.UPLOAD} element={<UploadPage />} />
+            <Route path={ROUTES.UPLOAD} element={<HomePage />} />
             <Route path={ROUTES.EXPLORE} element={withData(<ProblemsPage />)} />
             <Route path={ROUTES.DATA} element={withData(<DataPage />)} />
             <Route path={ROUTES.QUERY} element={withData(<QueryPage />)} />
