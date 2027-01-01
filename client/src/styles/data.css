@@ -49,6 +49,9 @@
 .data-columns tbody th {
   font-weight: 500;
 }
+.data-columns [data-label] {
+  white-space: nowrap;
+}
 .data-columns small {
   display: block;
   margin-top: 2px;
@@ -82,19 +85,22 @@
 .data-parts {
   display: flex;
   gap: 2px;
-  max-width: 440px;
-  font-size: 15px;
+  height: 14px;
+  max-width: 340px;
+  margin: 5px 0 6px;
+  background: var(--grid);
 }
-.data-parts span {
-  flex: 1 1 0;
-  min-width: 52px;
-  padding: 5px 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background: #dfe2ee;
+.data-parts i {
+  background: var(--ink);
+  box-shadow: 2px 0 0 #fff;
 }
-.data-parts b {
+.data-parts i:nth-child(2) {
+  background: #5f6180;
+}
+.data-parts i:nth-child(3) {
+  background: #9a9db8;
+}
+.data-columns td b {
   font-weight: 700;
 }
 .data-example {
@@ -139,6 +145,7 @@
   margin-bottom: 16px;
 }
 .data-warning .link {
+  min-height: 0;
   color: var(--red);
 }
 .data-section .chart {
@@ -185,6 +192,10 @@
 .data-joins li {
   padding: 20px 0;
   border-bottom: 1px solid var(--grid);
+}
+.data-joins li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 .data-joins li > div {
   flex: 1 1 300px;

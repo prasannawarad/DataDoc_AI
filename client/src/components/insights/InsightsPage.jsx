@@ -1,105 +1,110 @@
-import { Link } from "react-router-dom";
-import { useDataDoc } from "../../context/DataDocContext.jsx";
+import { useEffect, useRef } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { ROUTES } from "../../constants.js";
+import { useDataDoc } from "../../context/DataDocContext.jsx";
+import { NOT_SET_UP } from "../../hooks/useGemini.js";
 import { SENDS } from "../../lib/aiPayload.js";
+import { count, gradeLine } from "../../lib/issueText.js";
 import { exportReport } from "../../lib/reportExport.js";
 import { AiNotice } from "../common/AiNotice.jsx";
+import { Grade } from "../common/Grade.jsx";
 import { PenLoader } from "../common/PenLoader.jsx";
-import { DataQualityCard } from "./DataQualityCard.jsx";
-import { FindingsCard } from "./FindingsCard.jsx";
-import { SuggestedQueries } from "./SuggestedQueries.jsx";
+import { WhatIsSent } from "../common/WhatIsSent.jsx";
+import { AiReport } from "./AiReport.jsx";
+import { MarkedList } from "./MarkedList.jsx";
+import "../../styles/summary.css";
 
-function AdviceCard({ advice }) {
-  if (!advice.length) return null;
+/** The button for the written summary, with what it sends beside it. */
+function AskForSummary() {
+  const { insights, insightsLoading, generateInsights, summaryRequest } = useDataDoc();
   return (
-    <div className="dd-card dd-card--accent-border">
-      <h2 className="dd-card-title">Start here</h2>
-      <ol className="dd-advice">
-        {advice.map(({ issue, explanation, steps }) => (
-          <li key={issue.id}>
-            <p className="dd-insights-summary">{issue.description}</p>
-            {explanation && <p className="dd-advice-why">{explanation}</p>}
-            {steps.length > 0 && (
-              <ul className="dd-insights-steps">
-                {steps.map((step, i) => (
-                  <li key={i}>{step}</li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ol>
-    </div>
+    <section className="sum-ai on-blue" aria-labelledby="ai-title">
+      <h2 id="ai-title">{insights ? "Want it again?" : "Want it in words?"}</h2>
+      {insightsLoading ? (
+        <div className="sum-writing" role="status">
+          <PenLoader />
+          <p>Gemini is writing the summary. This can take up to a minute.</p>
+        </div>
+      ) : (
+        <>
+          {!insights && <p>Gemini can describe the file, say what to fix first and suggest questions to ask.</p>}
+          <button type="button" className="btn btn--marker" onClick={generateInsights}>
+            {insights ? "Write it again" : "Write AI summary"}
+          </button>
+        </>
+      )}
+      <p className="sum-sends">
+        This sends Google Gemini {SENDS.insights}. A second file isn&apos;t sent. Nothing is sent until you press the button.
+      </p>
+      <WhatIsSent getPayload={() => summaryRequest().payload} />
+    </section>
   );
 }
 
+/** The result of everything: the grade, what was marked, the AI's words if asked for, and the report to take away. */
 export function InsightsPage() {
-  const { fileName, csvData, columns, columnTypes, insights, insightsLoading, generateInsights, qualityReport, queryHistory, aiError } =
+  const { fileName, csvData, columns, columnTypes, insights, insightsLoading, qualityReport, queryHistory, aiError, aiErrorPage, setOpenIssueId, fileInputRef } =
     useDataDoc();
+  const navigate = useNavigate();
+  const { issues, summary } = qualityReport;
+  const reportRef = useRef(null);
+  const seen = useRef(insights);
+
+  // The answer appears above the button that asked for it, so go there.
+  useEffect(() => {
+    if (insights && insights !== seen.current) {
+      reportRef.current?.scrollIntoView?.({ block: "start" });
+      reportRef.current?.focus({ preventScroll: true });
+    }
+    seen.current = insights;
+  }, [insights]);
+
+  const openIssue = (id) => {
+    setOpenIssueId(id);
+    navigate(ROUTES.EXPLORE);
+  };
+  const download = () => exportReport({ fileName, rowCount: csvData.length, columns, columnTypes, qualityReport, queryHistory, insights });
 
   return (
-    <div className="legacy">
-      <div className="dd-page-header dd-page-header--split">
+    <div className="sum">
+      <header className="sum-head">
+        <Grade score={summary.score} size="l" draw />
         <div>
-          <h1 className="dd-page-title">Summary</h1>
-          <p className="dd-page-desc">Quality results, plus a written summary from AI if you ask for one</p>
+          <h1>{issues.length ? `${count(issues.length, "problem")} in ${count(csvData.length, "row")}` : `Nothing to mark in ${count(csvData.length, "row")}`}</h1>
+          <p>{issues.length ? `How the grade adds up: ${gradeLine(summary)}` : gradeLine(summary)}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => exportReport({ fileName, rowCount: csvData.length, columns, columnTypes, qualityReport, queryHistory, insights })}
-          className="dd-btn-quiet"
-        >
-          Export report
-        </button>
+      </header>
+
+      {insights && <AiReport insights={insights} ref={reportRef} />}
+
+      <div className="sum-columns">
+        <MarkedList issues={issues} rowCount={csvData.length} advice={insights?.advice ?? []} onOpen={openIssue} />
+        <div>
+          {!insightsLoading && aiErrorPage === "summary" && (
+            <AiNotice message={aiError}>
+              {aiError === NOT_SET_UP ? "The grade, the problems and the report don't need it. " : "The rest of this page doesn't need it. Try again below. "}
+              <Link to={ROUTES.QUERY}>SQL in Ask</Link> works without AI too.
+            </AiNotice>
+          )}
+          <AskForSummary />
+        </div>
       </div>
 
-      {!insightsLoading && (
-        <AiNotice message={aiError}>
-          The quality results below don&apos;t need AI, and neither does <Link to={ROUTES.QUERY}>SQL in Ask</Link>.
-        </AiNotice>
-      )}
-
-      {insightsLoading ? (
-        <div className="dd-card dd-insights-loading" role="status">
-          <PenLoader />
-          <p className="dd-loading-text">AI is writing the summary...</p>
-        </div>
-      ) : (
-        <div className="dd-card dd-ask-ai">
-          <p>
-            This sends Google Gemini {SENDS.insights}. A second table isn&apos;t sent. Nothing is sent until you click.
-          </p>
-          <button type="button" className="dd-btn-primary" onClick={generateInsights}>
-            {insights ? "Write it again" : "Write AI summary"}
+      <section className="next-step sum-end" aria-label="The report">
+        <p>
+          <strong>Take it with you.</strong> The report lists the columns, the problems
+          {queryHistory.length ? `, your ${count(queryHistory.length, "query", "queries")} with the SQL` : ""}
+          {insights ? " and the AI summary" : ""}. It is a Markdown text file, made in your browser.
+        </p>
+        <div className="actions">
+          <button type="button" className="btn btn--blue" onClick={download}>
+            Download the report
+          </button>
+          <button type="button" className="btn btn--line" onClick={() => fileInputRef.current?.click()}>
+            Open another file
           </button>
         </div>
-      )}
-
-      {insights && (
-        <>
-          <AdviceCard advice={insights.advice} />
-          {insights.summary && (
-            <div className="dd-card dd-card--accent-border">
-              <p className="dd-insights-summary">{insights.summary}</p>
-            </div>
-          )}
-          {insights.key_stats.length > 0 && (
-            <div className="dd-key-stats-grid">
-              {insights.key_stats.map((s, i) => (
-                <div key={i} className="dd-stat-card">
-                  <div className="dd-kstat-icon">{s.icon}</div>
-                  <div className="dd-kstat-value">{s.value}</div>
-                  <div className="dd-kstat-label">{s.label}</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-
-      <DataQualityCard qualityReport={qualityReport} />
-      <FindingsCard findings={insights?.findings} />
-      <SuggestedQueries queries={insights?.suggested_queries} />
+      </section>
     </div>
   );
 }

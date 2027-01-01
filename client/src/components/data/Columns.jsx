@@ -39,16 +39,23 @@ function Range({ min, max, average, column }) {
   );
 }
 
-/** The most common values as parts of one bar. */
+/** The share of the most common values. The pale rest is every other value, and the blanks. */
 function TopValues({ values, rowCount }) {
+  const top = values.slice(0, TOP);
   return (
-    <span className="data-parts">
-      {values.slice(0, TOP).map(({ value, count: n }) => (
-        <span key={value} style={{ flexGrow: n / rowCount }} title={`${showValue(value).slice(0, 200)}: ${count(n, "row")}`}>
-          <b>{showValue(value).slice(0, 60)}</b> {n.toLocaleString("en-US")}
+    <>
+      <span className="data-parts" aria-hidden="true">
+        {top.map(({ value, count: n }) => (
+          <i key={value} style={{ width: `${(n / rowCount) * 100}%` }} />
+        ))}
+      </span>
+      {top.map(({ value, count: n }, i) => (
+        <span key={value}>
+          {i > 0 && ", "}
+          {showValue(value).slice(0, 60)} <b>{n.toLocaleString("en-US")}</b>
         </span>
       ))}
-    </span>
+    </>
   );
 }
 

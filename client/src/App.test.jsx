@@ -293,7 +293,7 @@ it("says what each column holds, and a problem there opens", async () => {
   expect(row("order_id").textContent).toMatch(/ID for each row\. .*such as ORD-.*200none/);
   expect(row("order_date").textContent).toMatch(/Date\..*2024-01-01 to 2024-12-29/);
   expect(row("revenue").textContent).toMatch(/Money\..*18 to 14,900, average 312.49/);
-  expect(row("region").textContent).toMatch(/Category\..*West 86.*5 \(2.5%\)/);
+  expect(row("region").textContent).toMatch(/Category\..*West 86, North 47.*5 \(2.5%\)/);
   click("Same region, different spelling", within(row("region")));
   expect(await problem("Same region, different spelling")).toBeTruthy();
 });
@@ -342,11 +342,58 @@ it("Insights keeps the quality results when the AI fails, and can try again", as
   click("Write AI summary");
   expect((await screen.findByRole("alert")).textContent).toMatch(/AI isn't set up/);
   expect(screen.getByText("59/100")).toBeTruthy();
-  expect(screen.getByText("4 duplicate rows (2%)")).toBeTruthy();
+  click(/^4 rows repeat another row/);
+  expect(await problem("4 rows repeat another row")).toBeTruthy();
+  goTo("Summary");
   expect(fetch).toHaveBeenCalledTimes(1);
   click("Write AI summary");
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   await screen.findByRole("alert");
+});
+
+it("shows the AI's words, its advice beside the problem, and runs a suggested question", async () => {
+  fetch.mockImplementation(async (url) => url.endsWith("/insights")
+    ? answer({
+        summary: "Orders of 2024.", findings: ["Four regions."], suggested_queries: ["How many orders?"], key_stats: [{ icon: "📊", label: "Rows", value: "204" }],
+        issue_advice: [{ issue: 1, explanation: "Totals are wrong.", steps: ["1. Look"] }],
+      })
+    : answer({ sql: "SELECT COUNT(*) AS n FROM data" }));
+  click("Try it with sample data");
+  goTo("Summary");
+  click("Write AI summary");
+  for (const text of ["Orders of 2024.", "Four regions.", "Totals are wrong.", "Look"]) expect(await screen.findByText(text)).toBeTruthy();
+  expect(screen.queryByText(/📊/)).toBeNull();
+  const sent = JSON.parse(fetch.mock.calls[0][1].body).quality.issues[0].description;
+  expect(sent).toMatch(/channel/);
+  expect(screen.getByText("Totals are wrong.").closest("li").textContent).toMatch(/^12 blank cells in channel/); // The issue it is about.
+
+  click("How many orders?");
+  expect(await screen.findByRole("heading", { name: "How many orders?" })).toBeTruthy();
+  expect(screen.getByText(/Gemini wrote this SQL/)).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("an AI failure shows only on the page that asked", async () => {
+  askSample();
+  ask("How many orders are there?");
+  await screen.findByRole("alert");
+  goTo("Summary");
+  expect(screen.queryByRole("alert")).toBeNull();
+  goTo("Ask");
+  expect(screen.getByRole("alert")).toBeTruthy();
+});
+
+it("downloads the report, with the queries in it", async () => {
+  const saved = [];
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: (blob) => saved.push(blob) && "blob:x", revokeObjectURL: () => {} }));
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  askSample();
+  ask("SELECT COUNT(*) AS n FROM data");
+  goTo("Summary");
+  expect(screen.getByText(/your 1 query with the SQL/)).toBeTruthy();
+  click("Download the report");
+  expect(saved).toHaveLength(1);
+  HTMLAnchorElement.prototype.click.mockRestore();
 });
 
 it("Insights for a new file never shows the previous file's answer", async () => {
