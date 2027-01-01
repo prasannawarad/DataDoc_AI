@@ -1,0 +1,62 @@
+import { useMemo, useState } from "react";
+import { useDataDoc } from "../../context/DataDocContext.jsx";
+import { plainIssue } from "../../lib/issueText.js";
+import { executeQuery } from "../../lib/sqlEngine.js";
+import { quoteIdent } from "../../lib/sqlParser.js";
+import { Chart } from "../common/Chart.jsx";
+
+const MAX_BARS = 30;
+
+/** Average of a number column for each value of another column. It runs its own query, which isn't part of the history. */
+export function Averages({ onRunQuery, onOpenIssue }) {
+  const { csvData, columns, columnProfile, qualityReport } = useDataDoc();
+  const numbers = columnProfile.filter((p) => p.type === "number" && (p.role === "measure" || p.role === "currency"));
+  const [x, setX] = useState(() => (columnProfile.find((p) => p.role === "categorical") ?? columnProfile[0]).column);
+  const [y, setY] = useState(() => (numbers.find((p) => p.role === "currency") ?? numbers[0])?.column);
+
+  const sql = y && `SELECT ${quoteIdent(x)}, AVG(${quoteIdent(y)}) AS average FROM data GROUP BY ${quoteIdent(x)} ORDER BY COUNT(*) DESC LIMIT ${MAX_BARS}`;
+  const result = useMemo(() => sql && executeQuery(csvData, columns, sql), [csvData, columns, sql]);
+  const title = `Average ${y} by ${x}`;
+  const config = useMemo(() => ({ x_column: result?.columns[0], y_column: result?.columns[1], title }), [result, title]);
+  if (!result) return null;
+  const outliers = qualityReport.issues.find((i) => i.issue === "outlier" && i.column === y);
+
+  return (
+    <section className="data-section" aria-labelledby="averages-title">
+      <h2 id="averages-title">Compare averages</h2>
+      <div className="data-choose">
+        <label>
+          Average{" "}
+          <select className="select" value={y} onChange={(e) => setY(e.target.value)}>
+            {numbers.map((p) => (
+              <option key={p.column}>{p.column}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          by{" "}
+          <select className="select" value={x} onChange={(e) => setX(e.target.value)}>
+            {columns.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {outliers && (
+        <p className="data-warning">
+          <button type="button" className="link" onClick={() => onOpenIssue(outliers.id)}>
+            {plainIssue(outliers).title}
+          </button>
+          , and they can pull an average far up or down. Look at them first.
+        </p>
+      )}
+      <Chart key={sql} data={result} type="bar" config={config} />
+      <p className="data-under">
+        {result.rows.length === MAX_BARS && <span>Only the {MAX_BARS} most common values are compared. </span>}
+        <button type="button" className="link" onClick={() => onRunQuery(sql, { question: title, explanation: "The most common values first." })}>
+          Open it in Ask, with the SQL
+        </button>
+      </p>
+    </section>
+  );
+}

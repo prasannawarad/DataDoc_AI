@@ -279,10 +279,37 @@ it("takes a file dropped on any page, and starts over with it", async () => {
 it("runs a suggested join", () => {
   click("Try it with sample data");
   goTo("Data");
-  expect(screen.getByText(/98.5% of your rows find a match/)).toBeTruthy();
-  click("Run join");
+  expect(screen.getByRole("heading", { name: "201 of your 204 rows find a match on customer_id" })).toBeTruthy();
+  expect(screen.getByText(/3 rows without a match would be left out.*nothing is counted twice.*The result has 201 rows/)).toBeTruthy();
+  click("Join them");
   expect(screen.getByRole("heading", { name: "Join customers on customer_id" })).toBeTruthy();
   expect(screen.getByText("First 12 of 201 rows")).toBeTruthy();
+});
+
+it("says what each column holds, and a problem there opens", async () => {
+  click("Try it with sample data");
+  goTo("Data");
+  const row = (name) => within(screen.getByRole("table", { name: "What is in each column" })).getByRole("rowheader", { name: new RegExp(`^${name}`) }).closest("tr");
+  expect(row("order_id").textContent).toMatch(/ID for each row\. .*such as ORD-.*200none/);
+  expect(row("order_date").textContent).toMatch(/Date\..*2024-01-01 to 2024-12-29/);
+  expect(row("revenue").textContent).toMatch(/Money\..*18 to 14,900, average 312.49/);
+  expect(row("region").textContent).toMatch(/Category\..*West 86.*5 \(2.5%\)/);
+  click("Same region, different spelling", within(row("region")));
+  expect(await problem("Same region, different spelling")).toBeTruthy();
+});
+
+it("compares averages, and warns when odd values pull them", async () => {
+  click("Try it with sample data");
+  goTo("Data");
+  await waitFor(() => expect(newPlot).toHaveBeenCalled());
+  expect(newPlot.mock.lastCall[1][0].text[0]).toBe("144.41");
+  expect(screen.getByText(/can pull an average far up or down/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/^Average/), { target: { value: "quantity" } });
+  expect(screen.queryByText(/can pull an average/)).toBeNull();
+  fireEvent.change(screen.getByLabelText(/^by/), { target: { value: "channel" } });
+  await waitFor(() => expect(newPlot.mock.lastCall[1][0].x).toHaveLength(3));
+  click("Open it in Ask, with the SQL");
+  expect(screen.getByRole("heading", { name: "Average quantity by channel" })).toBeTruthy();
 });
 
 it("warns when a join repeats rows", async () => {
