@@ -11,13 +11,13 @@ DataDoc AI opens a CSV in the browser, finds data quality problems, and shows yo
 
 All taken from the app with its built-in sample file, and no AI key.
 
-**The first page** marks up real rows of the sample. Every mark opens its reason, the cleaned result and the SQL.
+**The first page** marks up real rows of the sample. Every mark says why it is there, and can show the sheet without it.
 
 ![First page with a marked-up spreadsheet and the grade 59/100](docs/screenshots/home.png)
 
-**Problems.** The grade, the list of problems, and the rows behind each one. "Cleaned result" shows the same query fixed.
+**Problems.** The grade, the list of problems, and the rows behind each one. A switch shows the data without them.
 
-![Problems page with 12 blank cells in the channel column boxed in red](docs/screenshots/problems.png)
+![Problems page with four repeated rows struck through in red](docs/screenshots/problems.png)
 
 **Ask.** SQL or plain English, with ready-made questions, a chart, follow-ups and the SQL that ran.
 
@@ -25,7 +25,7 @@ All taken from the app with its built-in sample file, and no AI key.
 
 **Data.** What each column holds, averages, and a second file to join.
 
-![Data page with a table that describes each column and links its problems](docs/screenshots/data.png)
+![Data page with one cell per column: its most common values or a small histogram, and its problems](docs/screenshots/data.png)
 
 **Summary.** Everything that was marked, an optional AI summary, and a report to download.
 
@@ -37,7 +37,7 @@ To try it, run the app and press **Try the sample file**.
 
 Without AI:
 
-- **Quality checks**: missing values, duplicate rows, outliers, text in number columns, mixed spellings, columns with too many values to group by, rows with more or fewer cells than the header (with line numbers), day-first and month-first dates in one column, and stray leading zeros
+- **Quality checks**: missing values, duplicate rows, outliers, text in number columns, mixed spellings, rows with more or fewer cells than the header (with line numbers), day-first and month-first dates in one column, and stray leading zeros. A column where nearly every value differs is noted, but costs no points
 - **Careful reading**: finds the delimiter (comma, semicolon, tab, pipe), day-first dates, decimal commas, thousands separators and older text encodings, and says when it did. A value is converted only when its column, or the rest of the file, shows what it means. Otherwise the text stays as it is and the page says so. No cell is dropped, and **Split by** on the Data page reads the file again with another delimiter
 - **Rows and cleaned results**: each problem shows its rows, and where a safe query exists, a cleaned result. They only read. The app never changes your file or the loaded data
 - **SQL engine** written for this project: `GROUP BY`, `HAVING`, `IN`, `BETWEEN`, `IS NULL`, one `INNER JOIN` and more ([full list](PROJECT_STATE.md#sql-engine))
@@ -58,8 +58,8 @@ If the AI is missing, over its limit or slow, the app says so and the rest keeps
 
 Files are parsed and queried in the browser. Nothing is sent until you use an AI feature. The Ask and Summary pages say what goes out, and "See exactly what is sent" shows the request itself:
 
-- **A plain English question** sends the question, the row count, and each column's name, type, number of distinct values and up to 3 example values (40 characters each). Only the first 60 columns of a table are sent. With two tables open, it sends this for both.
-- **Write AI summary** sends the same column details for the main table, its first 5 rows (cells cut to 80 characters), the quality score and up to 20 issue descriptions, which can quote values. The second table isn't sent.
+- **A plain English question** sends the question, the row count, and each column's name, type, number of distinct values and up to 3 example values (40 characters each). Only the first 60 columns of a table are sent. With two tables open, it sends this for both, with the second one's name, which comes from its file name.
+- **Write AI summary** sends the same column details for the main table, its first 5 rows (cells cut to 80 characters), the quality score and up to 20 issue descriptions, which can quote cells (cut to 80 characters). The second table isn't sent.
 
 The server passes this to the Google Gemini API. A very small file can fit in that sample completely, so don't use the AI features on data you can't share. The code is `client/src/lib/aiPayload.js`.
 

@@ -43,10 +43,12 @@ All optional. Without them only the AI features stop working.
 - `server/src/prompts.js` and `askGemini.js` must stay free of npm packages: the Netlify function bundles them.
 - The origin check and rate limit protect the quota. They are not a login.
 - `02139` sorts as a number but isn't equal to `2139` in joins. `$5` isn't equal to `€5`.
-- "Cleaned result" only runs another query. Nothing changes the loaded data, so don't label it as if it did.
+- The cleaned views ("Without them", "Repeats removed") only run another query. Nothing changes the loaded data, so don't label it as if it did.
 - AI failures go to `aiError`, not `error`; `aiErrorPage` says which page asked. An SQL error is `error` plus `failedSql`, and the Ask page shows it beside the box. A host without the API answers `/api/*` with the app's HTML page, sometimes with status 200.
 - The line under the Ask box uses `boxMode()` and "See exactly what is sent" uses the real payload builders, so they can't promise something else than what runs. Keep it that way.
 - Colours mean something: red is a problem, yellow is "look here", blue is an answer, ink is the user's data. Handwriting (`--hand`) is for grades, marks and step numbers only.
+- Issue severity `info` is "Good to know": listed, sent and reported, but no points off and not in `summary.total`. Count problems with `summary.total`, not `issues.length`.
+- `dataQuality.js` orders issues for the page, `rankIssues()` for the AI. Advice is matched by the object, not by its place on the page.
 - `description` on an issue is technical and goes to the AI and the report. On screen use `plainIssue()`.
 - Charts use the basic Plotly build (bar, scatter, pie). It loads with a script tag because Chrome won't retry a failed `import()`.
 - The first page shows real output for the sample from `lib/homeSample.json`, so nothing runs before it paints. `homeSample.test.js` fails when that drifts and says how to write it again.

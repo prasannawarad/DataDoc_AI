@@ -51,6 +51,7 @@ DataDoc_AI/
 │       │   ├── starters.js        # Ready-made questions for any file
 │       │   ├── answerView.js      # Big figures, chart beside the table, or table first
 │       │   ├── chart.js           # Query result → Plotly input, in the app's look
+│       │   ├── distribution.js    # Small drawings on the Data page: histogram(), topNames()
 │       │   ├── homeSample.json    # Output for the sample, shown on the first page
 │       │   └── reportExport.js    # report generator + download utility
 │       ├── styles/
@@ -109,7 +110,10 @@ DataDoc_AI/
 - **Data quality engine**: `client/src/lib/dataQuality.js`
   - runs automatically on upload
   - outputs a stable structure:
-    - `{ issues: Issue[], score: number, summary: { total, high, medium, low, score } }`
+    - `{ issues: Issue[], score: number, summary: { total, high, medium, low, info, score } }`
+  - the grade is 100, less 15 for each high, 7 for each medium and 3 for each low problem, and never below 0. `info` is good to know: no points off, and not in `total`. A column where nearly every value differs is `info`
+  - within one severity the order is `KIND_ORDER`: what bends the results most comes first, blanks last
+  - the cells a short row never had are part of its `short_rows` issue, and don't count as blanks too
 - **Single source of truth**: `client/src/context/DataDocContext.jsx`
   - stores `columnProfile`, `secondTable`, `isSample`, `notes`, `csvData`, `columns`, `columnTypes` and `qualityReport`
 
@@ -158,7 +162,7 @@ DataDoc_AI/
 ### Problems page (`/explore`)
 
 - Shows the `qualityReport`; it computes no quality itself. `plainIssue()` gives the words, `viewIssue()` the rows with their marks
-- "The rows" runs `issue.viewSql` and "Cleaned result" runs `issue.sql`, in place and without entering the history. Both only read data
+- "The rows" runs `issue.viewSql` and the cleaned view ("Without them", "Repeats removed", "Spellings joined") runs `issue.sql`, in place and without entering the history. Both only read data
 - "Edit in Ask" runs the query there, so it does enter the history
 
 ### Report export utility (pure utility)
@@ -220,7 +224,7 @@ DataDoc_AI/
 
 - **React 18** + **Vite 5**
 - **React Router v6**
-- **Plotly.js** (`plotly.js-basic-dist-min`: bar, scatter/line and pie only) for charts, loaded when the first chart is drawn
+- **Plotly.js** (`plotly.js-basic-dist-min`: bar, scatter/line and pie only) for charts, loaded when the browser is idle after a file opens, or when the first chart is drawn
 - Plain CSS in `client/src/styles` (no Tailwind). Fonts come from `@fontsource` packages: Familjen Grotesk, Shantell Sans (handwriting), Spline Sans Mono (SQL)
 
 ### Backend (proxy)
