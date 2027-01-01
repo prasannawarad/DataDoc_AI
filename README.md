@@ -9,38 +9,43 @@ DataDoc AI opens a CSV in the browser, finds data quality problems, and shows yo
 
 ## Screenshots
 
-All taken from the app with its built-in sample data, and no AI key.
+All taken from the app with its built-in sample file, and no AI key.
 
-**Quality report.** "Show rows" and "Show fix" run a query and open its result.
+**The first page** marks up real rows of the sample. Every mark opens its reason, the cleaned result and the SQL.
 
-![Quality report listing eight issues, each with Show rows and Show fix buttons](docs/screenshots/data-quality.png)
+![First page with a marked-up spreadsheet and the grade 59/100](docs/screenshots/home.png)
 
-**Query page.** The guided tour, SQL, chart, results and follow-up chips.
+**Problems.** The grade, the list of problems, and the rows behind each one. "Cleaned result" shows the same query fixed.
 
-![Query page with four of five tour steps done and a line chart of monthly revenue](docs/screenshots/query-tour.png)
+![Problems page with 12 blank cells in the channel column boxed in red](docs/screenshots/problems.png)
 
-**Column profiles.** What each column looks like, and the reason.
+**Ask.** SQL or plain English, with ready-made questions, a chart, follow-ups and the SQL that ran.
 
-![Cards for ten columns with roles such as Primary key, Date, Category and Money](docs/screenshots/column-profiles.png)
+![Ask page with a bar chart and a table of the average order in each region](docs/screenshots/ask.png)
 
-**Join suggestions.** Matching columns, overlap, and the row count after the join.
+**Data.** What each column holds, averages, and a second file to join.
 
-![Suggested join on customer_id where 98.5% of rows find a match](docs/screenshots/join-suggestion.png)
+![Data page with a table that describes each column and links its problems](docs/screenshots/data.png)
 
-To try it, run the app and click **Try it with sample data** on the [first page](docs/screenshots/upload.png).
+**Summary.** Everything that was marked, an optional AI summary, and a report to download.
+
+![Summary page with the grade 59/100 and seven problems](docs/screenshots/summary.png)
+
+To try it, run the app and press **Try the sample file**.
 
 ## Features
 
 Without AI:
 
 - **Quality checks**: missing values, duplicate rows, outliers, text in number columns, mixed spellings, columns with too many values to group by, rows with more or fewer cells than the header (with line numbers), day-first and month-first dates in one column, and stray leading zeros
-- **Careful reading**: finds the delimiter (comma, semicolon, tab, pipe), day-first dates, decimal commas, thousands separators and older text encodings, and says when it did. A value is converted only when its column, or the rest of the file, shows what it means. Otherwise the text stays as it is and the page says so. No cell is dropped, and **Split by** on Explore reads the file again with another delimiter
-- **Problem and fix queries**: each issue has one query for the rows and one for a cleaned result. They only read. The app never changes your file or the loaded data
+- **Careful reading**: finds the delimiter (comma, semicolon, tab, pipe), day-first dates, decimal commas, thousands separators and older text encodings, and says when it did. A value is converted only when its column, or the rest of the file, shows what it means. Otherwise the text stays as it is and the page says so. No cell is dropped, and **Split by** on the Data page reads the file again with another delimiter
+- **Rows and cleaned results**: each problem shows its rows, and where a safe query exists, a cleaned result. They only read. The app never changes your file or the loaded data
 - **SQL engine** written for this project: `GROUP BY`, `HAVING`, `IN`, `BETWEEN`, `IS NULL`, one `INNER JOIN` and more ([full list](PROJECT_STATE.md#sql-engine))
 - **Column profiles** with a role and a reason
 - **Second CSV** with suggested join columns and a warning when a join would repeat rows
-- **Follow-up chips**, charts, query history and a Markdown report export
-- **Sample data** with a 5-step guided tour
+- **Help with SQL**: an error says how to fix it, and a query that finds nothing offers the values that are there
+- **Follow-up questions**, charts, query history and a Markdown report
+- **Ready-made questions** that need no AI: five for the sample, and others made from the columns of your own file
 
 With a Gemini key:
 
@@ -51,7 +56,7 @@ If the AI is missing, over its limit or slow, the app says so and the rest keeps
 
 ## What leaves the browser
 
-Files are parsed and queried in the browser. Nothing is sent until you use an AI feature:
+Files are parsed and queried in the browser. Nothing is sent until you use an AI feature. The Ask and Summary pages say what goes out, and "See exactly what is sent" shows the request itself:
 
 - **A plain English question** sends the question, the row count, and each column's name, type, number of distinct values and up to 3 example values (40 characters each). Only the first 60 columns of a table are sent. With two tables open, it sends this for both.
 - **Write AI summary** sends the same column details for the main table, its first 5 rows (cells cut to 80 characters), the quality score and up to 20 issue descriptions, which can quote values. The second table isn't sent.

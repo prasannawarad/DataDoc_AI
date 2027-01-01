@@ -14,8 +14,8 @@ DataDoc_AI/
 │   ├── package.json
 │   ├── vite.config.js             # Dev proxy: /api → http://localhost:3001
 │   └── src/
-│       ├── App.jsx                # Router: /, /explore, /query, /insights
-│       ├── main.jsx               # React entry, imports globals.css
+│       ├── App.jsx                # Router: /, /explore, /data, /query, /insights. Page titles, error strip
+│       ├── main.jsx               # React entry, imports base.css
 │       ├── constants.js           # Routes constants
 │       ├── context/
 │       │   └── DataDocContext.jsx # Single source of truth for data pipeline + query state
@@ -44,44 +44,29 @@ DataDoc_AI/
 │       │   ├── openCsv.js         # File → dataset, through datasetWorker.js
 │       │   ├── datasetWorker.js   # Runs the pipeline off the main thread
 │       │   ├── plotly.js          # Loads the chart library on first use
+│       │   ├── issueText.js       # plainIssue(): title, reason and mark of an issue in plain words
+│       │   ├── issueView.js       # The rows and marks of an issue, from the checks' own rules
+│       │   ├── ink.js             # The red pen: SVG paths for each kind of mark
+│       │   ├── askBox.js          # boxMode(): where the typed text will go. sqlHelp(): how to fix SQL
+│       │   ├── starters.js        # Ready-made questions for any file
+│       │   ├── answerView.js      # Big figures, chart beside the table, or table first
+│       │   ├── chart.js           # Query result → Plotly input, in the app's look
+│       │   ├── homeSample.json    # Output for the sample, shown on the first page
 │       │   └── reportExport.js    # report generator + download utility
 │       ├── styles/
-│       │   ├── globals.css        # Dark theme + CSS variables (plus token aliases for quality UI)
-│       │   └── theme.js           # Plotly palette tokens
+│       │   ├── base.css           # Fonts, colours, reset, app shell and shared classes
+│       │   ├── home.css, problems.css, data.css, ask.css, summary.css   # One per page
+│       │   └── theme.js           # The same colours for Plotly
 │       └── components/
 │           ├── routing/RequireData.jsx
-│           ├── layout/
-│           │   ├── Navbar.jsx
-│           │   └── Footer.jsx
+│           ├── layout/ TopBar.jsx, FileDrop.jsx (the only file input, drops anywhere), ReadingStrip.jsx, Footer.jsx, Logo.jsx
 │           ├── home/ HomePage.jsx, SampleSheet.jsx, ProblemSlip.jsx, RegionStory.jsx, AskSample.jsx, useHome.js
-│           ├── explore/
-│           │   ├── ExplorePage.jsx
-│           │   ├── ColumnProfileCards.jsx
-│           │   ├── SecondTablePanel.jsx
-│           │   ├── FileNotes.jsx
-│           │   ├── SplitBy.jsx
-│           │   ├── StatsGrid.jsx
-│           │   ├── PreviewChart.jsx
-│           │   └── DataQualityHub.jsx
-│           ├── query/
-│           │   ├── QueryPage.jsx
-│           │   ├── TourPanel.jsx
-│           │   ├── QueryInput.jsx
-│           │   ├── RefinementChips.jsx
-│           │   ├── QueryHistory.jsx
-│           │   ├── ResultsTable.jsx
-│           │   └── ChartRenderer.jsx
-│           ├── insights/
-│           │   ├── InsightsPage.jsx
-│           │   ├── DataQualityCard.jsx
-│           │   ├── FindingsCard.jsx
-│           │   └── SuggestedQueries.jsx
-│           └── common/
-│               ├── AiNotice.jsx
-│               ├── DataTable.jsx
-│               ├── ErrorBanner.jsx
-│               ├── ErrorBoundary.jsx
-│               └── LoadingDots.jsx
+│           ├── problems/ ProblemsPage.jsx, ProblemList.jsx, OpenProblem.jsx, NothingToMark.jsx, CountBars.jsx
+│           ├── data/ DataPage.jsx, Columns.jsx, Averages.jsx, SecondFile.jsx
+│           ├── query/ QueryPage.jsx, QueryInput.jsx, QuestionStrip.jsx, Answer.jsx, QueryHistory.jsx, Troubles.jsx
+│           ├── insights/ InsightsPage.jsx, MarkedList.jsx, AiReport.jsx
+│           └── common/ MarkedTable.jsx, Ink.jsx, Grade.jsx, Chart.jsx, SqlBlock.jsx, Switch.jsx, WhatIsSent.jsx, NextStep.jsx,
+│                       HowItWasRead.jsx (FileNotes, SplitBy), AiNotice.jsx, PenLoader.jsx, PageMessage.jsx, ErrorBanner.jsx, ErrorBoundary.jsx
 ├── server/                        # Express proxy for Gemini
 │   ├── package.json
 │   └── src/
@@ -113,7 +98,7 @@ DataDoc_AI/
   - infers per-column types (number/string/date) from the first 1,000 values; formats are listed in `values.js`
 - **Reading choices**: whenever the file needed interpreting, `dataset.notes` says how, and `FileNotes` shows it
   - rule: a cell is rewritten only on clear evidence. Otherwise it stays as it is, and a note or an issue says so
-  - delimiter: the one that splits the first 20 rows most evenly. A comma loses a tie, because it also turns up inside text and numbers, and a note names the other fit. "Split by" on Explore reads the same `File` again with the chosen one, which clears the history and the second table
+  - delimiter: the one that splits the first 20 rows most evenly. A comma loses a tie, because it also turns up inside text and numbers, and a note names the other fit. "Split by" on the Data page (and on Problems when there is something to say) reads the same `File` again with the chosen one, which clears the history and the second table
   - rows longer than the header get `extra_1`... columns; long and short rows are quality issues with line numbers
   - day-first, dotted and dashed dates are rewritten as `2024-12-31` when a day above 12 proves the order. If nothing proves it, `03/04/2024` is read as month first without changing it, and `03.04.2024` stays text
   - dotted or dashed dates with a two-digit year look like versions (`1.1.10`) and part codes, so they need a date word in the column name and every value to fit
@@ -157,25 +142,24 @@ DataDoc_AI/
 ### Sample data, column profile, chips and joins
 
 - `loadSample()` opens 204 orders with planted problems of every issue type, plus 40 customers. `TOUR_QUESTIONS` carry their own SQL, so they work without an AI key
-- `TourPanel` shows the tour on the Query page. A step counts as done when its SQL is in the history, so there is no separate progress state
-- Explore shows `columnProfile` and the second table with `joinSuggestions`. The Query page shows `refinements` as chips. All are rules, not AI
+- `QuestionStrip` shows them on the Ask page, or `getStarters()` for other files. A question counts as done when its SQL is in the history, so there is no separate progress state
+- The Data page shows `columnProfile` and the second file with `joinSuggestions`. The Ask page shows `refinements` as follow-ups. All are rules, not AI
 
 ### When the AI fails
 
-`useGemini` turns every failure (no proxy, an HTML page instead of JSON, 429, timeout, unreadable answer) into an `AiError` with a message for the user. The context keeps it in `aiError`, apart from `error`, and `AiNotice` shows it on the Query and Insights pages. Opening a new file aborts a running insights request and drops its answer.
+`useGemini` turns every failure (no proxy, an HTML page instead of JSON, 429, timeout, unreadable answer) into an `AiError` with a message for the user. The context keeps it in `aiError`, apart from `error`, with `aiErrorPage`, so only the page that asked (Ask or Summary) shows it, through `AiNotice`. Opening a new file aborts a running insights request and drops its answer.
 
-### Insights
+### Summary (`/insights`)
 
 - The page shows the quality results at once. The AI summary is asked for with a button, which says what will be sent
 - `rankIssues()` puts the issues in order (severity, columns used in queries, share of rows). One request returns the summary plus advice for the top three
-- `cleanInsights()` keeps the parts with the right shape and matches the advice to its issue
+- `cleanInsights()` keeps the parts with the right shape and matches the advice to its issue, which is where the page shows it. A suggested question runs when pressed
 
-### Data Quality Hub UI (viewer-only)
+### Problems page (`/explore`)
 
-- `client/src/components/explore/DataQualityHub.jsx`
-  - **does not compute quality**
-  - displays the `qualityReport` produced by the system
-  - "Show rows" runs `issue.viewSql` and "Show fix" runs `issue.sql`, then the page opens `/query` with the result. Both only read data
+- Shows the `qualityReport`; it computes no quality itself. `plainIssue()` gives the words, `viewIssue()` the rows with their marks
+- "The rows" runs `issue.viewSql` and "Cleaned result" runs `issue.sql`, in place and without entering the history. Both only read data
+- "Edit in Ask" runs the query there, so it does enter the history
 
 ### Report export utility (pure utility)
 
@@ -192,7 +176,7 @@ DataDoc_AI/
 ```
            ┌─────────────────────────────┐
            │         React UI            │
-           │ (Upload/Explore/Query/etc.) │
+           │ (Home/Problems/Data/Ask/..) │
            └──────────────┬──────────────┘
                           │ reads/writes via hooks
                           ▼
@@ -223,7 +207,7 @@ DataDoc_AI/
 - **A new file resets** history, insights and the second table
 - **Only `useGemini` talks to Gemini**:
   - there is exactly one network entrypoint, always via Express proxy
-- `PreviewChart` calls `executeQuery` itself, since its averages don't belong in the history
+- `Averages` and the Problems page run queries themselves, since those don't belong in the history
 - Other UI components are **view + navigation only**:
   - no quality recomputation
   - no schema inference duplication
@@ -237,7 +221,7 @@ DataDoc_AI/
 - **React 18** + **Vite 5**
 - **React Router v6**
 - **Plotly.js** (`plotly.js-basic-dist-min`: bar, scatter/line and pie only) for charts, loaded when the first chart is drawn
-- Custom CSS (dark theme) in `globals.css` (no Tailwind)
+- Plain CSS in `client/src/styles` (no Tailwind). Fonts come from `@fontsource` packages: Familjen Grotesk, Shantell Sans (handwriting), Spline Sans Mono (SQL)
 
 ### Backend (proxy)
 

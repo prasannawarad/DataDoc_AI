@@ -20,6 +20,9 @@ npm run build    # client/dist
 - `client/src/lib/sqlParser.js` and `sqlEngine.js`: the SQL engine
 - `client/src/hooks/useGemini.js`: the only code that calls the AI, through `POST /api/query` and `/api/insights`
 - `client/src/lib/aiPayload.js`: exactly what is sent to the AI
+- `client/src/components/`: one folder per page. Problems is `/explore`, Data `/data` (`data/`), Ask `/query` (`query/`), Summary `/insights` (`insights/`). `common/` has the shared parts: `MarkedTable`, `Ink`, `Chart`, `SqlBlock`
+- `client/src/lib/issueText.js` (plain words for an issue) and `issueView.js` (its rows and marks)
+- `client/src/styles/base.css`: colours, fonts and shared classes. Then one file per page with its own prefix (`home-`, `pb-`, `data-`, `ask-`, `sum-`)
 - `server/src/prompts.js` (prompts, input checks) and `askGemini.js` (models, retries): shared by Express (local) and `netlify/functions/gemini.mjs` (Netlify)
 
 ## Environment variables
@@ -40,11 +43,14 @@ All optional. Without them only the AI features stop working.
 - `server/src/prompts.js` and `askGemini.js` must stay free of npm packages: the Netlify function bundles them.
 - The origin check and rate limit protect the quota. They are not a login.
 - `02139` sorts as a number but isn't equal to `2139` in joins. `$5` isn't equal to `€5`.
-- "Show fix" only returns a cleaned result. Nothing changes the loaded data, so don't label it as if it did.
-- AI failures go to `aiError`, not `error`. A host without the API answers `/api/*` with the app's HTML page, sometimes with status 200.
+- "Cleaned result" only runs another query. Nothing changes the loaded data, so don't label it as if it did.
+- AI failures go to `aiError`, not `error`; `aiErrorPage` says which page asked. An SQL error is `error` plus `failedSql`, and the Ask page shows it beside the box. A host without the API answers `/api/*` with the app's HTML page, sometimes with status 200.
+- The line under the Ask box uses `boxMode()` and "See exactly what is sent" uses the real payload builders, so they can't promise something else than what runs. Keep it that way.
+- Colours mean something: red is a problem, yellow is "look here", blue is an answer, ink is the user's data. Handwriting (`--hand`) is for grades, marks and step numbers only.
+- `description` on an issue is technical and goes to the AI and the report. On screen use `plainIssue()`.
 - Charts use the basic Plotly build (bar, scatter, pie). It loads with a script tag because Chrome won't retry a failed `import()`.
 - The first page shows real output for the sample from `lib/homeSample.json`, so nothing runs before it paints. `homeSample.test.js` fails when that drifts and says how to write it again.
-- The tour matches steps to history by exact SQL text.
+- The ready-made questions on Ask count as done when their exact SQL is in the history.
 
 ## What does not exist
 
